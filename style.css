@@ -17,8 +17,12 @@
 #expedition-mode iframe { display:block; flex:1; width:100%; min-height:0; border:0; }
 #probe-orientation-notice { display:none; }
 body:has(#expedition-mode:not([hidden])) { height:100dvh; overflow:hidden; overscroll-behavior:none; }
-#expedition-toolbar { display:flex; justify-content:flex-end; padding:3px clamp(8px,3.5vw,44px); border-bottom:1px solid #59717a66; }
-#expedition-menu { min-height:34px; padding:4px 10px; }
+#expedition-toolbar { display:flex; justify-content:flex-end; padding:5px clamp(8px,3.5vw,44px); background:#0c1519; border-bottom:1px solid #59717a66; }
+#expedition-menu {
+  width:42px; height:42px; min-height:42px; padding:0; border:1px solid #c9d3d3;
+  border-radius:2px; background:#15242b; color:#fff; filter:none;
+}
+#expedition-menu:hover:not(:disabled) { border-color:#e5c58a; background:#20333c; color:#ffe4ac; }
 #expedition-pause { width:min(360px,calc(100% - 26px)); padding:20px; border:1px solid #59717a; border-top:2px solid #e5c58a; background:#19252c; color:#eef2ee; }
 #expedition-pause[open] { display:grid; gap:9px; }
 #expedition-pause::backdrop { background:#091117bd; }

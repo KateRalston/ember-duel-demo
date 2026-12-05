@@ -1434,24 +1434,39 @@ function renderGround() {
   if (compactLandscape.matches && nativeProbe?.mode === "expedition") {
     const toolbarBottom = Math.max(ui["menu-toggle"].getBoundingClientRect().bottom, ui.advance.getBoundingClientRect().bottom)
       - ui.arena.getBoundingClientRect().top + 4;
-    const gap = 5;
-    const groupWidth = actors.reduce((sum, actor) => sum + actor.controls.offsetWidth, 0)
-      + gap * Math.max(0, actors.length - 1);
-    let cursor = Math.max(4, (width - groupWidth) / 2);
-    for (const actor of actors) {
+    const placed = [];
+    for (const actor of actors.map(actor => ({...actor, center:actor.diceCenter})).sort((a,b) => a.x - b.x)) {
       const controlWidth = actor.controls.offsetWidth;
-      const center = cursor + controlWidth / 2;
-      actor.controls.style.transform = `translate(${center - actor.diceCenter}px, ${toolbarBottom - actor.controlsTop}px)`;
-      const previewAbove = toolbarBottom - 8;
-      const previewBelow = height - toolbarBottom - actor.controlsHeight - 8;
+      const halfWidth = controlWidth / 2;
+      const top = clamp(actor.controlsTop, toolbarBottom, height - actor.controlsHeight - 8);
+      let center = clamp(actor.center, halfWidth + 8, width - halfWidth - 8);
+      for (const other of placed) {
+        const verticalOverlap = top < other.top + other.height + 5 && top + actor.controlsHeight + 5 > other.top;
+        const horizontalOverlap = center - halfWidth < other.right + 5 && center + halfWidth + 5 > other.left;
+        if (!verticalOverlap || !horizontalOverlap) continue;
+        center = actor.x < other.x
+          ? Math.min(center, other.left - halfWidth - 6)
+          : Math.max(center, other.right + halfWidth + 6);
+        center = clamp(center, halfWidth + 8, width - halfWidth - 8);
+      }
+      const actualCenter = clamp(center, halfWidth + 8, width - halfWidth - 8);
+      actor.controls.style.transform = `translate(${actualCenter - actor.diceCenter}px, ${top - actor.controlsTop}px)`;
+      const previewAbove = top - 8;
+      const previewBelow = height - top - actor.controlsHeight - 8;
       actor.controls.classList.toggle("preview-above", previewAbove > previewBelow);
       actor.controls.style.setProperty("--preview-height", `${Math.max(24, previewAbove, previewBelow)}px`);
       for (const die of actor.controls.querySelectorAll(".die")) {
         const slot = die.closest(".die-slot") ?? die;
-        const slotCenter = center - controlWidth / 2 + slot.offsetLeft + slot.offsetWidth / 2;
+        const slotCenter = actualCenter - controlWidth / 2 + slot.offsetLeft + slot.offsetWidth / 2;
         slot.style.setProperty("--preview-shift", `${clamp(slotCenter, 78, width - 78) - slotCenter}px`);
       }
-      cursor += controlWidth + gap;
+      placed.push({
+        x:actor.x,
+        top,
+        left:actualCenter - halfWidth,
+        right:actualCenter + halfWidth,
+        height:actor.controlsHeight,
+      });
     }
   } else if (compactLandscape.matches) {
     const toolbarBottom = Math.max(ui["menu-toggle"].getBoundingClientRect().bottom, ui.advance.getBoundingClientRect().bottom)

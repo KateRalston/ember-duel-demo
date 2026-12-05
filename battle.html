@@ -20,15 +20,15 @@
     @keyframes boot-progress-fill{to{width:88%}}
     @media(prefers-reduced-motion:reduce){#boot-screen,#boot-progress span{transition:none;animation:none!important}}
   </style>
-  <link rel="stylesheet" href="style.css?v=v2.76">
-  <link rel="stylesheet" href="buttons.css?v=v2.76">
-  <script src="combat.js?v=v2.76" defer></script>
-  <script src="ground.js?v=v2.76" defer></script>
-  <script src="probe-party.js?v=v2.76" defer></script>
-  <script src="adult-vault.js?v=v2.76" defer></script>
-  <script src="game.js?v=v2.76" defer></script>
-  <script src="recruit-page.js?v=v2.76" defer></script>
-  <script src="progression.js?v=v2.76" defer></script>
+  <link rel="stylesheet" href="style.css?v=v2.77">
+  <link rel="stylesheet" href="buttons.css?v=v2.77">
+  <script src="combat.js?v=v2.77" defer></script>
+  <script src="ground.js?v=v2.77" defer></script>
+  <script src="probe-party.js?v=v2.77" defer></script>
+  <script src="adult-vault.js?v=v2.77" defer></script>
+  <script src="game.js?v=v2.77" defer></script>
+  <script src="recruit-page.js?v=v2.77" defer></script>
+  <script src="progression.js?v=v2.77" defer></script>
 </head>
 <body>
   <div id="boot-screen" aria-label="正在加载游戏">
@@ -69,7 +69,9 @@
         </section>
         <section id="expedition-mode" aria-label="探针构建" hidden>
           <div id="expedition-toolbar" hidden>
-            <button id="expedition-menu" data-button-style="text" type="button" aria-haspopup="dialog" data-en="Probe Menu">构建菜单</button>
+            <button id="expedition-menu" class="icon-button" type="button" aria-label="构建菜单" aria-haspopup="dialog" title="构建菜单">
+              <span class="menu-icon" aria-hidden="true"></span>
+            </button>
           </div>
           <div id="probe-orientation-notice" role="status" aria-live="polite">
             <span class="probe-rotate-icon" aria-hidden="true"></span>
@@ -208,7 +210,7 @@
           <p id="progression-status" role="status"></p>
           <div id="progression-content"></div>
         </section>
-        <p class="game-version" id="game-version">v2.76</p>
+        <p class="game-version" id="game-version">v2.77</p>
       </div>
     </section>
     <section class="arena" id="arena" aria-label="战场" hidden>
