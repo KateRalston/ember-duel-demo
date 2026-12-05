@@ -3048,12 +3048,14 @@ function createSprite(character, folder) {
 }
 
 const characterSprites = new Map();
+const probeUsesAdultVisuals = () => nativeProbe?.mode === "expedition" && nativeProbe.ageRating === "18";
 function characterSprite(character, player = false) {
   const adultFolder = "offline-assets/gemini";
   const progression = window.aigProgression;
-  const useAdultFrames = player && character === "gemini" && settings.ageRating === "18"
+  const useAdultFrames = player && character === "gemini"
     && window.aigEmbeddedImages?.[`${adultFolder}/idle.png`]
-    && progression?.hasAdultRating() && progression.loadoutAura(character);
+    && (probeUsesAdultVisuals() || settings.ageRating === "18"
+      && progression?.hasAdultRating() && progression.loadoutAura(character));
   const folder = characters[character].spriteFolder ?? (useAdultFrames ? adultFolder : `sprites/${character}`);
   if (!characterSprites.has(folder)) characterSprites.set(folder, createSprite(character, folder));
   return characterSprites.get(folder).cloneNode(true);
@@ -3292,7 +3294,9 @@ function activeAdultPortrait(character) {
 
 function openProfile(unitId) {
   const unit = game.units[unitId];
-  const portrait = activeAdultPortrait(unit.character) ?? characters[unit.character].portrait ?? `sprites/${unit.character}/idle.png`;
+  const probePortrait = probeUsesAdultVisuals() && unit.character === "gemini" ? adultPortraits.gemini : null;
+  const portrait = probePortrait ?? activeAdultPortrait(unit.character)
+    ?? characters[unit.character].portrait ?? `sprites/${unit.character}/idle.png`;
   const cards = unitId === "e" ? game.enemyCatalog : nativeProbe ? probeParty?.active.a.catalog ?? probePlayerDeck(unit.character) : characterDecks[unit.character];
   const ultimate = (ultimateCards[unit.character] ?? []).map(card =>
     penalizeCard(card, unitId === "a" ? unit.influences.dicePenalty : 0));
@@ -4850,7 +4854,7 @@ function showExpeditionMap(data) {
   expeditionScreen = "run";
   expeditionToolbar.hidden = false;
   expeditionLatestState = data.checkpoint ?? null;
-  const launch = {...data,saveSlot:window.aigProgression.activeSaveSlot()};
+  const launch = {...data,ageRating:settings.ageRating,saveSlot:window.aigProgression.activeSaveSlot()};
   window.aigOpenExpedition(expeditionFrame,"expedition-map-preview.html",new URLSearchParams({run:JSON.stringify(launch)}));
 }
 function settleExpeditionAfterglow(state) {
@@ -4902,7 +4906,7 @@ document.getElementById("mode-expedition").addEventListener("click",() => {
     else {
       expeditionScreen = "setup";
       expeditionToolbar.hidden = true;
-      window.aigOpenExpedition(expeditionFrame,"expedition-start.html");
+      window.aigOpenExpedition(expeditionFrame,"expedition-start.html",new URLSearchParams({ageRating:settings.ageRating}));
     }
   }
 });
