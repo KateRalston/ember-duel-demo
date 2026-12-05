@@ -4286,7 +4286,7 @@ function selectGalleryCharacter(character) {
       const card = document.createElement("button");
       card.type = "button";
       card.className = "gallery-card";
-      card.disabled = settings.ageRating === "13";
+      card.disabled = settings.ageRating === "13" && group === "portraits";
       const thumbnail = new Image();
       thumbnail.alt = "";
       thumbnail.loading = "lazy";
@@ -4387,7 +4387,7 @@ function showCharacter(character) {
       .map(card => `<li class="profile-card">${cardFace(card, previewUnit)}</li>`).join("")}</ul></section>`).join("");
   const catalog=document.getElementById("character-cards");
   battleLabels(catalog);
-  paginateCompact(catalog,[...catalog.querySelectorAll(".profile-card")],()=>innerHeight<500?2:3);
+  if(switched){catalog.scrollTop=0;charactersScreen.querySelector(".character-reading").scrollTop=0;}
 }
 
 function updateCharacterUse() {
@@ -4405,14 +4405,7 @@ document.addEventListener("click", event => {
   document.getElementById("influence-help-description").replaceChildren(influenceText(influenceDetails[key][settings.language === "en" ? 1 : 0]));
   influenceHelpDialog.showModal();
 });
-const characterViewButtons=[...document.querySelectorAll("[data-character-view-btn]")];
-function setCharacterView(view){
-  charactersScreen.dataset.characterView=view;
-  for(const button of characterViewButtons)button.setAttribute("aria-pressed",String(button.dataset.characterViewBtn===view));
-}
-for(const button of characterViewButtons)button.addEventListener("click",()=>setCharacterView(button.dataset.characterViewBtn));
 charactersOpen.addEventListener("click", () => {
-  setCharacterView("overview");
   showFront("characters");
   for (const button of characterChoices) {
     const avatar = button.querySelector("img");

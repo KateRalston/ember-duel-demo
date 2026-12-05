@@ -300,7 +300,11 @@
       button("装备图鉴",()=>{filter="catalog";update();}),
     ];
     tabs.append(...tabButtons);
-    art.append(characterArt,roleName,slotGrid);
+    const artFrame=el("div",null,"loadout-art-frame");
+    const equippedPanel=el("div",null,"loadout-equipped");
+    artFrame.append(characterArt);
+    equippedPanel.append(roleName,slotGrid);
+    art.append(artFrame,equippedPanel);
     inventory.append(tabs,items,details);
     layout.append(art,inventory);
     if(!equipmentCharacter)content.append(rosterNav);
