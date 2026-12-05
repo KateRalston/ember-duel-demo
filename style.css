@@ -2086,7 +2086,7 @@ body:has(#menu-art-dialog[open]) .front-screen::before {transition:none;}
   }
 }
 .compact-pager,.compact-character-tabs {display:none;}
-@media (max-width:760px), (max-height:500px) and (pointer:coarse) {
+@media (max-width:760px) and (pointer:coarse), (max-height:500px) and (pointer:coarse) {
   [data-compact-page-hidden] {display:none !important;}
   .compact-pager:not([hidden]),.compact-character-tabs {display:flex;align-items:center;justify-content:center;gap:10px;}
   .compact-pager {grid-column:1/-1;margin-block:4px;}
@@ -2161,7 +2161,7 @@ body:has(#menu-art-dialog[open]) .front-screen::before {transition:none;}
   #characters-screen #character-portrait {height:51svh;}
 }
 .compact-gallery-tabs {display:none;}
-@media (max-width:760px), (max-height:500px) and (pointer:coarse) {
+@media (max-width:760px) and (pointer:coarse), (max-height:500px) and (pointer:coarse) {
   .front-screen:not(:has(#front-options:not([hidden]))) {padding:5px 8px;}
   .front-screen:not(:has(#front-options:not([hidden]))) .game-version {display:none;}
   .front-screen:has(#characters-screen:not([hidden])) {padding:0;}
@@ -2208,7 +2208,7 @@ body:has(#menu-art-dialog[open]) .front-screen::before {transition:none;}
   #progression-screen[data-page="equipment"] :is(.loadout-roster,.loadout-tabs) button {min-height:27px;}
 }
 #hand-page-controls {display:none;}
-@media (max-width:760px), (max-height:500px) and (pointer:coarse) {
+@media (max-width:760px) and (pointer:coarse), (max-height:500px) and (pointer:coarse) {
   #hand-page-controls:not([hidden]):has(.compact-pager:not([hidden])) {display:block;pointer-events:auto;}
   #hand-page-controls .compact-pager {margin:0;gap:5px;}
   #hand-page-controls .compact-pager button {min-height:30px;}
