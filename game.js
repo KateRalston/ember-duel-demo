@@ -4255,7 +4255,7 @@ window.addEventListener("resize",()=>{
     else compactPagers.delete(host);
   }
 });
-const compactRows = () => innerHeight<500 ? 2 : innerHeight<680 ? 3 : 5;
+const compactRows = () => innerHeight<350 ? 1 : innerHeight<500 ? 2 : innerHeight<680 ? 3 : 5;
 
 function selectGalleryCharacter(character) {
   const english = settings.language === "en";

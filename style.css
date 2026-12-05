@@ -2233,3 +2233,19 @@ body:has(#menu-art-dialog[open]) .front-screen::before {transition:none;}
   .victory[open] .victory-layout {align-items:center;}
   .victory[open] #victory-portrait {height:74svh;position:static;}
 }
+@media (orientation:landscape) and (max-height:349px) and (pointer:coarse) {
+  .front-screen #characters-screen {padding:2px 6px;}
+  #characters-screen .characters-header {padding-block:1px;}
+  #characters-screen .character-picker button {max-height:35px;}
+  #characters-screen .compact-character-tabs {margin-block:2px;}
+  #characters-screen .compact-character-tabs button {min-height:30px;}
+  #characters-screen #character-portrait {height:46svh;}
+  #characters-screen #character-cards .profile-card {height:83px;}
+  #progression-screen[data-page="equipment"] .loadout-inventory {
+    grid-template-columns:minmax(0,1fr) minmax(0,.85fr);
+    grid-template-rows:auto auto;
+  }
+  #progression-screen[data-page="equipment"] .loadout-tabs {grid-column:1/-1;}
+  #progression-screen[data-page="equipment"] .loadout-grid {grid-template-columns:repeat(3,minmax(0,1fr));}
+  #progression-screen[data-page="equipment"] .loadout-details {align-self:start;}
+}
