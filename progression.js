@@ -5,13 +5,14 @@
   const backupKey = saveKey + "-backup";
   const saveSlotLimit = 15;
   const gifted = ["lavender-dragon", "blue-swordfighter", "deepseek"];
-  const names = { "lavender-dragon":"GPT", "blue-swordfighter":"赫辛", deepseek:"Deepseek", claude:"Claude", gemini:"Gemini" };
+  const names = { "lavender-dragon":"ChatGPT", "blue-swordfighter":"赫辛", deepseek:"Deepseek", claude:"Claude", gemini:"Gemini" };
   const pools = { "标准池":gifted, Claude:["claude"], Gemini:["gemini"] };
   const categories = ["攻击","防护","调度","影响"];
   const equipmentSlot = item=>item.slot??item.category;
   const characterColors = {"lavender-dragon":"#cbb4ff","blue-swordfighter":"#e9ac72",deepseek:"#82b7eb",claude:"#d99768",gemini:"#ae92ef"};
   const price = 160;
   const hardPity = 80;
+  const recruitHistoryLimit = 200;
   const featuredCharacterRate = .7;
   const characterRate = pull => pull >= hardPity ? 1 : (2 + Math.max(0,pull-60)*4)/100;
   const afterglow = "art/ui/afterglow.png";
@@ -171,6 +172,10 @@
         }
       }
       profile.pending={pool,draws};
+      const time=Date.now();
+      const history=Array.isArray(profile.recruitHistory) ? profile.recruitHistory : [];
+      const entries=draws.map(({kind,title,characterName,amount},index)=>({pool,time,index:index+1,count,kind,title,characterName,amount}));
+      profile.recruitHistory=[...entries.reverse(),...history].slice(0,recruitHistoryLimit);
       return draws;
     });
   }
@@ -522,7 +527,18 @@
     setRecruitLoop,
     stopRecruitLoop,
     playRecruitItemSound,
-    pending:()=>slot().pending,
+    pending(){
+      const pending=slot().pending;
+      if(!pending)return pending;
+      return {...pending,draws:pending.draws.map(draw=>draw.characterName==="GPT" ? {
+        ...draw,
+        characterName:"ChatGPT",
+        title:draw.title==="GPT"?"ChatGPT":draw.title,
+        label:draw.label==="GPT"?"ChatGPT":draw.label,
+      } : draw)};
+    },
+    recruitHistory:()=>Array.isArray(slot().recruitHistory) ? slot().recruitHistory : [],
+    recruitHistoryLimit,
     acknowledge:()=>{if(slot().pending)commit(profile=>{profile.pending=null;});},
     balance:()=>slot().balance,
     grantConsoleEquipment(){
