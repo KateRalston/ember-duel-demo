@@ -517,7 +517,12 @@ function createOpponent(character, level, tutorial) {
   };
 }
 
-function reset(tutorial = game?.tutorial ?? false) {
+function battleOpponent(player, tutorial) {
+  const opponents = Object.keys(characters).filter(character => character !== player);
+  return tutorial ? shuffle(opponents)[0] : opponents.includes(settings.opponent) ? settings.opponent : opponents[0];
+}
+
+function reset(tutorial = game?.tutorial ?? false, opponent = battleOpponent(settings.character, tutorial)) {
   game?.controller.abort();
   stopActionSounds();
   setBattlePaused(false);
@@ -529,8 +534,6 @@ function reset(tutorial = game?.tutorial ?? false) {
   const playerDicePenalty = level.playerDicePenalty ?? 0;
   const player = settings.character;
   const playerHealth = player === "deepseek" ? Math.floor(standardPlayerStats.health * 115 / 100) : standardPlayerStats.health;
-  const opponents = Object.keys(characters).filter(character => character !== player);
-  const opponent = tutorial ? shuffle(opponents)[0] : opponents.includes(settings.opponent) ? settings.opponent : opponents[0];
   const arenaImage = {
     claude: "claude-infinite-library.png",
     gemini: "gemini-star-orbit-observatory.png",
@@ -2845,15 +2848,19 @@ function createSprite(character) {
     image.className = "sprite-frame";
     image.dataset.frame = pose;
     image.alt = "";
+    image.decoding = "async";
+    image.fetchPriority = pose === "idle" ? "high" : "low";
     image.src = imageUrl(`sprites/${character}/${file}.png`);
     sprite.append(image);
   }
   return sprite;
 }
 
-const characterSprites = Object.fromEntries(Object.keys(characters).map(character => [character, createSprite(character)]));
-const spritesReady = Promise.allSettled(Object.values(characterSprites).flatMap(sprite =>
-  [...sprite.children].map(image => image.decode())));
+const characterSprites = new Map();
+function characterSprite(character) {
+  if (!characterSprites.has(character)) characterSprites.set(character,createSprite(character));
+  return characterSprites.get(character);
+}
 
 function renderUnit(id, dice) {
   const unit = game.units[id];
@@ -2919,7 +2926,7 @@ function renderUnit(id, dice) {
     });
   });
   const avatar = div.querySelector(".avatar");
-  avatar.append(characterSprites[unit.character]);
+  avatar.append(characterSprite(unit.character));
   avatar.addEventListener("click", () => openProfile(id));
   for (const die of dice) {
     const active = game.dice[game.selected];
@@ -3953,7 +3960,7 @@ window.addEventListener("keydown", event => {
   }
 });
 const front = document.getElementById("front-screen");
-front.style.setProperty("--menu-environment", `url("${imageUrl("main-menu-observatory.png")}")`);
+front.style.setProperty("--menu-environment", `url("${imageUrl("main-menu-observatory.webp")}")`);
 const frontOptions = document.getElementById("front-options");
 function resetMenuDepth() {
   front.style.removeProperty("--menu-x");
@@ -4058,7 +4065,8 @@ function applySettings() {
   const menuCharacter = characters[menuKey];
   const override = savedPortrait?.variant === "adult" ? activeAdultPortrait(menuKey)
     : savedPortrait?.variant === "alternate" ? alternateCharacterPortrait(menuCharacter) : null;
-  const menuPortrait = override ?? menuCharacter.displayPortrait ?? menuCharacter.portrait;
+  const menuSource = override ?? menuCharacter.displayPortrait ?? menuCharacter.portrait;
+  const menuPortrait = menuSource === "portraits/claude.png" ? "portraits/claude-menu.webp" : menuSource;
   if (menuPortrait && settings.ageRating !== "13") {
     front.style.setProperty("--menu-portrait", `url("${imageUrl(menuPortrait)}")`);
   } else {
@@ -4215,7 +4223,7 @@ function selectGalleryCharacter(character) {
   if (galleryPortrait) portraits.push([imageUrl(galleryPortrait), english ? "18+ portrait" : "18+ 立绘"]);
   const victoryPortrait = definition.victoryPortrait;
   if (victoryPortrait) portraits.push([imageUrl(victoryPortrait), english ? "Victory portrait" : "结算立绘"]);
-  const frames = Array.from(characterSprites[character]?.children ?? [])
+  const frames = Array.from(characterSprite(character).children)
     .filter(image => character !== "gemini" || image.dataset.frame !== "slash")
     .map(image => [
     image.src, translated(character === "gemini" && image.dataset.frame === "clash" ? ["拼点", "Clash"]
@@ -4348,6 +4356,10 @@ document.addEventListener("click", event => {
 });
 charactersOpen.addEventListener("click", () => {
   showFront("characters");
+  for (const button of characterChoices) {
+    const avatar = button.querySelector("img");
+    if (!avatar.hasAttribute("src")) avatar.src = imageUrl(avatar.dataset.source);
+  }
   previewAlternatePortrait = false;
   showCharacter(settings.character);
   document.getElementById("characters-title").focus();
@@ -4357,7 +4369,7 @@ for (const button of characterChoices) {
   const definition = characters[character];
   const avatar = new Image();
   avatar.alt = "";
-  avatar.src = imageUrl(definition.displayPortrait ?? definition.portrait);
+  avatar.dataset.source = definition.displayPortrait ?? definition.portrait;
   button.prepend(avatar);
   button.addEventListener("click", () => showCharacter(character));
 }
@@ -4418,11 +4430,13 @@ document.getElementById("gallery-zoom-reset").addEventListener("click", () => se
 async function startGame(tutorial) {
   const request = ++startRequest;
   prepareActionSounds();
-  await spritesReady;
+  const opponent = battleOpponent(settings.character,tutorial);
+  const fighters = [settings.character,opponent].map(characterSprite);
+  await Promise.allSettled(fighters.map(sprite=>sprite.querySelector('[data-frame="idle"]').decode()));
   if (request !== startRequest || front.hidden) return;
   front.hidden = true;
   ui.arena.hidden = false;
-  reset(tutorial);
+  reset(tutorial, opponent);
 }
 function showOpponent(character) {
   previewOpponent = character;
@@ -4589,12 +4603,24 @@ function playRecruitItemSound(kind) {
   source.start();
 }
 
+let recruitSoundLoad;
+function loadRecruitSoundAssets() {
+  if (window.recruitSoundAssets) return Promise.resolve(window.recruitSoundAssets);
+  return recruitSoundLoad ??= new Promise((resolve,reject)=>{
+    const script = document.createElement("script");
+    script.src = "recruit-sounds.js";
+    script.onload = ()=>resolve(window.recruitSoundAssets);
+    script.onerror = ()=>{recruitSoundLoad=undefined;script.remove();reject(Error("Recruit sound load failed"));};
+    document.head.append(script);
+  });
+}
+
 function prepareRecruitButtonSound() {
   if (!window.AudioContext) return;
   if (!recruitAudioContext) {
     recruitAudioContext = new AudioContext({latencyHint:"interactive"});
-    Promise.all(recruitSoundAssets.map(url=>fetch(url).then(response=>response.arrayBuffer())
-      .then(bytes=>recruitAudioContext.decodeAudioData(bytes))))
+    loadRecruitSoundAssets().then(assets=>Promise.all(assets.map(url=>fetch(url).then(response=>response.arrayBuffer())
+      .then(bytes=>recruitAudioContext.decodeAudioData(bytes)))))
       .then(([normal,character,specialItem,normalItem])=>{
         recruitLoopBuffers=[normal,character];
         recruitItemBuffers={normal:normalItem,special:specialItem};
