@@ -5157,6 +5157,78 @@ new ResizeObserver(() => {
   ui.arena.style.setProperty("--round-hand-offset", `${height ? height + 6 : 0}px`);
 }).observe(ui["hand-panel"]);
 
+function startBootGate() {
+  const screen = document.getElementById("boot-screen");
+  const progress = document.getElementById("boot-progress");
+  if (!screen || !progress) return;
+  const fill = progress.querySelector("span");
+  const resources = [...new Set([
+    "main-menu-observatory.webp",
+    "portraits/lavender-dragon-display.webp",
+    "portraits/gemini.webp",
+    "portraits/deepseek.png",
+    "portraits/claude.png",
+    "portraits/hexin.png",
+    "office.png",
+    "arena.jpg",
+    "liminal-office-expanded.png",
+    "claude-infinite-library.png",
+    "gpt-frostcrystal-sanctuary.png",
+    "gemini-star-orbit-observatory.png",
+    ...["blue-swordfighter","lavender-dragon","deepseek","claude","gemini"].map(id => `sprites/${id}/idle.png`),
+  ].map(imageUrl))];
+  const total = resources.length + 1;
+  let completed = 0;
+  const update = () => {
+    completed += 1;
+    const value = Math.min(100, Math.round(completed / total * 100));
+    progress.setAttribute("aria-valuenow", String(value));
+    screen.style.setProperty("--boot-progress", `${value}%`);
+    if (fill) fill.style.width = `${value}%`;
+  };
+  const preload = src => new Promise(resolve => {
+    const image = new Image();
+    let settled = false;
+    const finish = () => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timeout);
+      update();
+      resolve();
+    };
+    const timeout = window.setTimeout(finish, 8000);
+    image.decoding = "async";
+    image.onload = finish;
+    image.onerror = finish;
+    image.src = src;
+    if (image.complete) image.decode?.().catch(() => {}).finally(finish);
+  });
+  const fonts = document.fonts?.ready?.catch?.(() => {}) ?? Promise.resolve();
+  let finished = false;
+  const finish = async () => {
+    if (finished) return;
+    finished = true;
+    front.inert = false;
+    screen.setAttribute("aria-label", "游戏加载完成");
+    screen.classList.add("is-leaving");
+    document.body.classList.remove("boot-loading");
+    await pause(420, new AbortController().signal);
+    screen.remove();
+  };
+  document.body.classList.add("boot-loading");
+  front.inert = true;
+  void Promise.all([fonts.then(update), ...resources.map(preload)]).then(() => {
+    progress.setAttribute("aria-valuenow", "100");
+    screen.style.setProperty("--boot-progress", "100%");
+    if (fill) fill.style.width = "100%";
+    return pause(180, new AbortController().signal);
+  }).then(finish).catch(finish);
+}
+
+if (nativeProbe) document.getElementById("boot-screen")?.remove();
+else if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", startBootGate, { once:true });
+else startBootGate();
+
 if (nativeProbe) {
   registerProbeTroops(nativeProbe);
   document.getElementById("reset").hidden = true;

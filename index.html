@@ -9,8 +9,17 @@
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="description" content="在看不到尽头的灰白办公室里布置速度骰，展开一对一的卡牌拼点。">
   <title>速度拼点 · 卡牌战斗 Demo</title>
+  <style>
+    html,body{background:#000!important}
+    body.boot-loading{overflow:hidden}
+    #boot-screen{position:fixed;inset:0;z-index:100000;display:flex;align-items:flex-end;padding:0 clamp(14px,4vw,54px) max(28px,env(safe-area-inset-bottom));background:#000;transition:opacity 420ms cubic-bezier(.22,.68,.18,1)}
+    #boot-screen.is-leaving{pointer-events:none;opacity:0}
+    #boot-progress{position:relative;width:100%;height:3px;overflow:hidden;background:#050505}
+    #boot-progress span{display:block;width:var(--boot-progress,0%);height:100%;background:#fff;transition:width 280ms cubic-bezier(.16,.78,.24,1)}
+    @media(prefers-reduced-motion:reduce){#boot-screen,#boot-progress span{transition:none}}
+  </style>
   <!-- online-update:start -->
-  <meta name="game-release" content="v2.70">
+  <meta name="game-release" content="v2.71">
   <script>
     if (location.protocol === "https:" || location.protocol === "http:") {
       const installed = document.querySelector('meta[name="game-release"]').content;
@@ -33,18 +42,21 @@
     }
   </script>
   <!-- online-update:end -->
-  <link rel="stylesheet" href="style.css?v=v2.70">
-  <link rel="stylesheet" href="buttons.css?v=v2.70">
+  <link rel="stylesheet" href="style.css?v=v2.71">
+  <link rel="stylesheet" href="buttons.css?v=v2.71">
   <script>window.AIG_PUBLIC_BUILD=true;</script>
-  <script src="combat.js?v=v2.70" defer></script>
-  <script src="ground.js?v=v2.70" defer></script>
-  <script src="probe-party.js?v=v2.70" defer></script>
-  <script src="game.js?v=v2.70" defer></script>
-  <script src="recruit-page.js?v=v2.70" defer></script>
-  <script src="progression.js?v=v2.70" defer></script>
-  <script src="expedition-pages.js?v=v2.70" defer></script>
+  <script src="combat.js?v=v2.71" defer></script>
+  <script src="ground.js?v=v2.71" defer></script>
+  <script src="probe-party.js?v=v2.71" defer></script>
+  <script src="game.js?v=v2.71" defer></script>
+  <script src="recruit-page.js?v=v2.71" defer></script>
+  <script src="progression.js?v=v2.71" defer></script>
+  <script src="expedition-pages.js?v=v2.71" defer></script>
 </head>
 <body>
+  <div id="boot-screen" aria-label="正在加载游戏">
+    <div id="boot-progress" role="progressbar" aria-label="加载进度" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><span></span></div>
+  </div>
   <main class="game">
     <section class="front-screen" id="front-screen" aria-label="游戏菜单">
       <div class="front-content">
@@ -213,7 +225,7 @@
           <p id="progression-status" role="status"></p>
           <div id="progression-content"></div>
         </section>
-        <p class="game-version" id="game-version">v2.70</p>
+        <p class="game-version" id="game-version">v2.71</p>
       </div>
     </section>
     <section class="arena" id="arena" aria-label="战场" hidden>
