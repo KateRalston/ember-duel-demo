@@ -274,47 +274,62 @@ function prepareActionSounds() {
   actionAudioContext ??= new AudioContext();
   actionAudioContext.resume().catch(() => {});
   for (const sound of Object.values(actionSounds)) {
-    sound.buffer ??= fetch(sound.audio.src)
-      .then(response => response.arrayBuffer())
+    if (sound.buffer || sound.loading) continue;
+    sound.loading = fetch(sound.audio.src, { signal: AbortSignal.timeout(6000) })
+      .then(response => {
+        if (!response.ok) throw Error("Audio fetch failed");
+        return response.arrayBuffer();
+      })
       .then(bytes => actionAudioContext.decodeAudioData(bytes))
-      .catch(() => null);
+      .then(buffer => { sound.buffer = buffer; })
+      .catch(() => {})
+      .finally(() => { sound.loading = null; });
   }
 }
 
-function playActionSound(id) {
+function playActionSound(id, fallbackId) {
   const sound = actionSounds[id];
+  if (!sound || !game || game.controller.signal.aborted) return;
   stopActionSound(sound);
+  const { audio } = sound;
   const signal = game.controller.signal;
   const playback = { finish };
+  let startupTimer;
   sound.playback = playback;
-  let resolveFinished;
-  const finished = new Promise(resolve => { resolveFinished = resolve; });
+
   function finish() {
-    sound.audio.removeEventListener("ended", finish);
-    sound.audio.removeEventListener("error", finish);
+    window.clearTimeout(startupTimer);
+    audio.removeEventListener("ended", finish);
+    audio.removeEventListener("error", failed);
     if (sound.playback === playback) sound.playback = null;
-    resolveFinished();
   }
-  Promise.resolve(sound.buffer).then(async buffer => {
-    if ((pausedAt !== null && !(await pause(0, signal))) || signal.aborted || sound.playback !== playback) {
-      finish();
-      return;
-    }
-    if (buffer && actionAudioContext.state === "running") {
-      const source = actionAudioContext.createBufferSource();
-      playback.source = source;
-      source.buffer = buffer;
-      source.connect(actionAudioContext.destination);
-      source.onended = finish;
-      source.start();
-      return;
-    }
-    sound.audio.addEventListener("ended", finish, { once: true });
-    sound.audio.addEventListener("error", finish, { once: true });
-    sound.audio.currentTime = 0;
-    return sound.audio.play();
-  }).catch(finish);
-  return finished;
+  function failed() {
+    if (sound.playback !== playback) return;
+    finish();
+    audio.pause();
+    if (fallbackId && !signal.aborted && pausedAt === null) playActionSound(fallbackId);
+  }
+
+  if (sound.buffer && actionAudioContext?.state === "running") {
+    const source = actionAudioContext.createBufferSource();
+    playback.source = source;
+    source.buffer = sound.buffer;
+    source.connect(actionAudioContext.destination);
+    source.onended = () => { source.disconnect(); finish(); };
+    source.start();
+    return;
+  }
+
+  audio.addEventListener("ended", finish, { once: true });
+  audio.addEventListener("error", failed, { once: true });
+  if (audio.error) audio.load();
+  try {
+    audio.currentTime = 0;
+    startupTimer = window.setTimeout(failed, 550);
+    audio.play().then(() => window.clearTimeout(startupTimer), failed);
+  } catch {
+    failed();
+  }
 }
 
 function stopActionSound(sound) {
@@ -2765,9 +2780,9 @@ async function castArea(die, floor, signal) {
     setPose(die, pose);
     const isGpt = character === "lavender-dragon";
     const gptShot = gun && isGpt;
-    const soundFinished = playActionSound(gun
+    playActionSound(gun
       ? (gptShot ? "gpt-gun-fire" : "gun-fire")
-      : (isGpt ? "gpt-area-strike" : characters[character].slashSound));
+      : (isGpt ? "gpt-area-strike" : characters[character].slashSound), gptShot ? "gun-fire" : undefined);
     const wave = document.createElement("span");
     wave.className = character === "claude" ? "area-slash claude-ranged" : "area-slash";
     wave.setAttribute("aria-hidden", "true");
@@ -2795,9 +2810,8 @@ async function castArea(die, floor, signal) {
     const heavy = hit?.heavy;
     if (heavy) wave.style.animationDuration = "680ms";
     const [completed, zoomed] = await Promise.all([
-      pause(heavy ? 680 : gptShot ? 360 : gun ? 180 : 280, signal),
+      pause(gptShot ? 700 : heavy ? 680 : gun ? 180 : 280, signal),
       heavy && !gun ? zoomCombat([target], 2.15, 200, signal) : true,
-      gptShot ? soundFinished : true,
     ]);
     wave.remove();
     if (!completed || !zoomed) return false;
