@@ -6,6 +6,7 @@ const speedSlots = ["①", "②", "③", "④"];
 const battleParams = new URLSearchParams(window.__expeditionQuery ?? location.search);
 const nativeProbeParam = battleParams.get("battle") ?? battleParams.get("probeBattle");
 const nativeProbe = nativeProbeParam && parent !== window ? normalizeBattleConfig(JSON.parse(nativeProbeParam)) : null;
+if (nativeProbe) document.documentElement.dataset.probeBattle = "true";
 let nativeProbeSuspended = false;
 const opposedArrows = "<span></span><span></span>";
 const attentionCap = 8;
@@ -1430,7 +1431,29 @@ function renderGround() {
   const feetTop = Math.min(Math.max(ally.y, enemy.y) + 8, height - ally.controlsHeight - 8);
   ally.controls.style.transform = diceBelow ? `translateY(${feetTop - ally.controlsTop}px)` : "";
   enemy.controls.style.transform = "";
-  if (compactLandscape.matches) {
+  if (compactLandscape.matches && nativeProbe?.mode === "expedition") {
+    const toolbarBottom = Math.max(ui["menu-toggle"].getBoundingClientRect().bottom, ui.advance.getBoundingClientRect().bottom)
+      - ui.arena.getBoundingClientRect().top + 4;
+    const gap = 5;
+    const groupWidth = actors.reduce((sum, actor) => sum + actor.controls.offsetWidth, 0)
+      + gap * Math.max(0, actors.length - 1);
+    let cursor = Math.max(4, (width - groupWidth) / 2);
+    for (const actor of actors) {
+      const controlWidth = actor.controls.offsetWidth;
+      const center = cursor + controlWidth / 2;
+      actor.controls.style.transform = `translate(${center - actor.diceCenter}px, ${toolbarBottom - actor.controlsTop}px)`;
+      const previewAbove = toolbarBottom - 8;
+      const previewBelow = height - toolbarBottom - actor.controlsHeight - 8;
+      actor.controls.classList.toggle("preview-above", previewAbove > previewBelow);
+      actor.controls.style.setProperty("--preview-height", `${Math.max(24, previewAbove, previewBelow)}px`);
+      for (const die of actor.controls.querySelectorAll(".die")) {
+        const slot = die.closest(".die-slot") ?? die;
+        const slotCenter = center - controlWidth / 2 + slot.offsetLeft + slot.offsetWidth / 2;
+        slot.style.setProperty("--preview-shift", `${clamp(slotCenter, 78, width - 78) - slotCenter}px`);
+      }
+      cursor += controlWidth + gap;
+    }
+  } else if (compactLandscape.matches) {
     const toolbarBottom = Math.max(ui["menu-toggle"].getBoundingClientRect().bottom, ui.advance.getBoundingClientRect().bottom)
       - ui.arena.getBoundingClientRect().top + 4;
     for (const actor of actors) {

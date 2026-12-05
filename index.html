@@ -21,7 +21,7 @@
     @media(prefers-reduced-motion:reduce){#boot-screen,#boot-progress span{transition:none;animation:none!important}}
   </style>
   <!-- online-update:start -->
-  <meta name="game-release" content="v2.74">
+  <meta name="game-release" content="v2.75">
   <script>
     if (location.protocol === "https:" || location.protocol === "http:") {
       const installed = document.querySelector('meta[name="game-release"]').content;
@@ -44,16 +44,16 @@
     }
   </script>
   <!-- online-update:end -->
-  <link rel="stylesheet" href="style.css?v=v2.74">
-  <link rel="stylesheet" href="buttons.css?v=v2.74">
-  <script src="combat.js?v=v2.74" defer></script>
-  <script src="ground.js?v=v2.74" defer></script>
-  <script src="probe-party.js?v=v2.74" defer></script>
-  <script src="adult-vault.js?v=v2.74" defer></script>
-  <script src="game.js?v=v2.74" defer></script>
-  <script src="recruit-page.js?v=v2.74" defer></script>
-  <script src="progression.js?v=v2.74" defer></script>
-  <script src="expedition-pages.js?v=v2.74" defer></script>
+  <link rel="stylesheet" href="style.css?v=v2.75">
+  <link rel="stylesheet" href="buttons.css?v=v2.75">
+  <script src="combat.js?v=v2.75" defer></script>
+  <script src="ground.js?v=v2.75" defer></script>
+  <script src="probe-party.js?v=v2.75" defer></script>
+  <script src="adult-vault.js?v=v2.75" defer></script>
+  <script src="game.js?v=v2.75" defer></script>
+  <script src="recruit-page.js?v=v2.75" defer></script>
+  <script src="progression.js?v=v2.75" defer></script>
+  <script src="expedition-pages.js?v=v2.75" defer></script>
 </head>
 <body>
   <div id="boot-screen" aria-label="正在加载游戏">
@@ -95,6 +95,11 @@
         <section id="expedition-mode" aria-label="探针构建" hidden>
           <div id="expedition-toolbar" hidden>
             <button id="expedition-menu" data-button-style="text" type="button" aria-haspopup="dialog" data-en="Probe Menu">构建菜单</button>
+          </div>
+          <div id="probe-orientation-notice" role="status" aria-live="polite">
+            <span class="probe-rotate-icon" aria-hidden="true"></span>
+            <strong>请横屏使用探针构建</strong>
+            <p>旋转设备后，战场、骰子和选项会完整适配横屏。</p>
           </div>
           <iframe title="探针构建"></iframe>
         </section>
@@ -228,7 +233,7 @@
           <p id="progression-status" role="status"></p>
           <div id="progression-content"></div>
         </section>
-        <p class="game-version" id="game-version">v2.74</p>
+        <p class="game-version" id="game-version">v2.75</p>
       </div>
     </section>
     <section class="arena" id="arena" aria-label="战场" hidden>

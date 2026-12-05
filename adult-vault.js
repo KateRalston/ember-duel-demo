@@ -1,7 +1,7 @@
 (function () {
   "use strict";
   const MAGIC = new Uint8Array([65,73,71,65,68,76,84,49]);
-  const SALT = new Uint8Array([132,57,167,194,12,173,56,207,205,181,185,37,156,59,17,28]);
+  const SALT = new Uint8Array([80,252,135,255,199,127,114,143,198,115,199,59,115,251,53,56]);
   const SEALED_PASSWORD = new Uint8Array([32,22,96]);
   const passwordMask = index => (index * 29 + 17) & 0xff;
   const password = Uint8Array.from(SEALED_PASSWORD, (value, index) => value ^ passwordMask(index));
