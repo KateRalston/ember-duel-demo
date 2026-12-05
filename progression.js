@@ -250,6 +250,7 @@
       list.append(row);
     }
     layout.append(nav,list);content.append(layout);
+    paginateCompact(list,[...list.querySelectorAll(".progress-row")],compactRows);
   }
 
   function equippedSlots(profile,key) {
@@ -362,6 +363,8 @@
         }
         section.append(el("h3",title),grid);items.append(section);
       }
+      const tiles=[...items.querySelectorAll(".loadout-tile")];
+      paginateCompact(items,tiles,()=>innerHeight<500?3:4,tiles.find(tile=>tile.dataset.item===picked?.id));
       details.replaceChildren();
       if(!picked){
         details.append(button("浏览装备图鉴",()=>{filter="catalog";update();}));
@@ -449,6 +452,7 @@
     });
     toolbar.append(exportButton,button("导入存档",()=>file.click()),file);
     content.append(toolbar,list);
+    paginateCompact(list,[...list.querySelectorAll(".save-row")],compactRows);
   }
 
   function render() {

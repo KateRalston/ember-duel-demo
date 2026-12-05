@@ -3153,6 +3153,8 @@ function renderHand() {
   const area = areaDraft();
   const aiming = Boolean(aimSource() || area);
   ui.hand.hidden = aiming;
+  const pages=document.getElementById("hand-page-controls");
+  pages.hidden=aiming;
   ui["hand-title"].textContent = aiming ? `${dieMark(active)} · ${active.card.name}` : `${dieMark(active)} 手牌`;
   ui.prompt.hidden = !aiming;
   ui.prompt.textContent = area ? (area.point ? "从竖线顶端瞄准，点击或松手锁定范围。" : "点击高亮路径选释放点，或在触屏上从路径拖出范围。")
@@ -3167,6 +3169,7 @@ function renderHand() {
   ui.hand.style.setProperty("--hand-count", hand.length);
   if (ui.hand.children.length !== hand.length ||
       !hand.every((card, index) => ui.hand.children[index].dataset.card === card.id)) {
+    const currentPageCard=ui.hand.querySelector(".card:not([data-compact-page-hidden])")?.dataset.card;
     ui.hand.replaceChildren(...hand.map((card, index, cards) => {
       const tile = document.createElement("div");
       tile.className = "card";
@@ -3200,6 +3203,8 @@ function renderHand() {
       });
       return tile;
     }));
+    const tiles=[...ui.hand.children];
+    paginateCompact(pages,tiles,()=>innerWidth<460?3:Math.max(3,Math.floor(innerWidth/113)),tiles.find(tile=>tile.dataset.card===currentPageCard));
   }
   hand.forEach((card, index) => {
     const tile = ui.hand.children[index];
@@ -3718,6 +3723,8 @@ ui["unequip-card"].addEventListener("click", () => {
 });
 ui["history-button"].addEventListener("click", () => {
   setMenu(false);
+  const entries=[...ui.log.children];
+  paginateCompact(ui.history,entries,()=>innerHeight<500?3:innerHeight<680?5:7,entries.at(-1));
   ui.history.showModal();
   paintAim();
 });
@@ -4209,6 +4216,47 @@ function setGalleryZoom(scale) {
   galleryViewport.scrollTo(left, top);
 }
 
+const compactPagers = new Map();
+function paginateCompact(host, items, perPage, selected) {
+  host.querySelector(":scope > .compact-pager")?.remove();
+  const nav=document.createElement("div");
+  nav.className="compact-pager";
+  const previous=document.createElement("button"), next=document.createElement("button"), count=document.createElement("span");
+  previous.type=next.type="button";
+  previous.className=next.className="quiet";
+  previous.textContent="‹"; next.textContent="›";
+  const english=settings.language==="en";
+  previous.setAttribute("aria-label",english ? "Previous page" : "上一页");
+  next.setAttribute("aria-label",english ? "Next page" : "下一页");
+  count.setAttribute("aria-live","polite");
+  nav.append(previous,count,next);
+  host.append(nav);
+  let first=Math.max(0,items.indexOf(selected));
+  const update=direction=>{
+    const size=perPage();
+    const total=Math.max(1,Math.ceil(items.length/size));
+    const page=Math.min(total-1,Math.max(0,Math.floor(first/size)+direction));
+    first=page*size;
+    items.forEach((item,index)=>item.toggleAttribute("data-compact-page-hidden",index<first||index>=first+size));
+    count.textContent=(page+1)+" / "+total;
+    nav.hidden=total<2;
+    previous.disabled=page===0;
+    next.disabled=page===total-1;
+  };
+  previous.onclick=()=>update(-1);
+  next.onclick=()=>update(1);
+  for(const tracked of compactPagers.keys())if(!tracked.isConnected)compactPagers.delete(tracked);
+  compactPagers.set(host,update);
+  update(0);
+}
+window.addEventListener("resize",()=>{
+  for(const [host,update] of compactPagers){
+    if(host.isConnected)update(0);
+    else compactPagers.delete(host);
+  }
+});
+const compactRows = () => innerHeight<500 ? 2 : innerHeight<680 ? 3 : 5;
+
 function selectGalleryCharacter(character) {
   const english = settings.language === "en";
   const translated = labels => labels[english ? 1 : 0];
@@ -4255,6 +4303,7 @@ function selectGalleryCharacter(character) {
       });
       return card;
     }));
+    if(group==="frames")paginateCompact(grid.parentElement,[...grid.children],()=>innerHeight<500?4:6);
   }
 }
 
@@ -4336,7 +4385,9 @@ function showCharacter(character) {
   document.getElementById("character-cards").innerHTML = groups.filter(([, entries]) => entries.length).map(([title, entries]) =>
     `<section><h3>${title}</h3><ul class="profile-cards">${entries
       .map(card => `<li class="profile-card">${cardFace(card, previewUnit)}</li>`).join("")}</ul></section>`).join("");
-  battleLabels(document.getElementById("character-cards"));
+  const catalog=document.getElementById("character-cards");
+  battleLabels(catalog);
+  paginateCompact(catalog,[...catalog.querySelectorAll(".profile-card")],()=>innerHeight<500?2:3);
 }
 
 function updateCharacterUse() {
@@ -4354,7 +4405,14 @@ document.addEventListener("click", event => {
   document.getElementById("influence-help-description").replaceChildren(influenceText(influenceDetails[key][settings.language === "en" ? 1 : 0]));
   influenceHelpDialog.showModal();
 });
+const characterViewButtons=[...document.querySelectorAll("[data-character-view-btn]")];
+function setCharacterView(view){
+  charactersScreen.dataset.characterView=view;
+  for(const button of characterViewButtons)button.setAttribute("aria-pressed",String(button.dataset.characterViewBtn===view));
+}
+for(const button of characterViewButtons)button.addEventListener("click",()=>setCharacterView(button.dataset.characterViewBtn));
 charactersOpen.addEventListener("click", () => {
+  setCharacterView("overview");
   showFront("characters");
   for (const button of characterChoices) {
     const avatar = button.querySelector("img");
@@ -4411,6 +4469,11 @@ document.getElementById("characters-back").addEventListener("click", () => {
   charactersOpen.focus();
 });
 
+const galleryViews=[...galleryScreen.querySelectorAll("[data-gallery-view]")];
+for(const button of galleryViews)button.addEventListener("click",()=>{
+  galleryScreen.dataset.view=button.dataset.galleryView;
+  for(const view of galleryViews)view.setAttribute("aria-pressed",String(view===button));
+});
 galleryOpen.addEventListener("click", () => {
   showFront("gallery");
   selectGalleryCharacter(settings.character);

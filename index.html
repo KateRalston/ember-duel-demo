@@ -51,6 +51,11 @@
             </div>
             <button id="characters-back" type="button" class="quiet" data-en="Back">返回</button>
           </header>
+          <div class="compact-character-tabs">
+            <button class="quiet" type="button" data-character-view-btn="overview" data-en="Overview">总览</button>
+            <button class="quiet" type="button" data-character-view-btn="skills" data-en="Skills">技能</button>
+            <button class="quiet" type="button" data-character-view-btn="cards" data-en="Cards">卡牌</button>
+          </div>
           <div class="characters-stage">
             <div id="character-cards"></div>
             <div class="character-identity">
@@ -86,6 +91,10 @@
             <button type="button" data-gallery-character="deepseek" aria-pressed="false">Deepseek</button>
             <button type="button" data-gallery-character="claude" aria-pressed="false">Claude</button>
             <button type="button" data-gallery-character="gemini" aria-pressed="false">Gemini</button>
+          </div>
+          <div class="compact-gallery-tabs">
+            <button class="quiet" type="button" data-gallery-view="portraits" aria-pressed="true" data-en="Portraits">立绘</button>
+            <button class="quiet" type="button" data-gallery-view="frames" aria-pressed="false" data-en="Action frames">动作帧</button>
           </div>
           <section class="gallery-section" aria-labelledby="gallery-portraits-title">
             <h3 id="gallery-portraits-title" data-en="Portraits">立绘</h3>
@@ -153,7 +162,7 @@
           <p id="progression-status" role="status"></p>
           <div id="progression-content"></div>
         </section>
-        <p class="game-version" id="game-version">v2.31</p>
+        <p class="game-version" id="game-version">v2.32</p>
       </div>
     </section>
     <section class="arena" id="arena" aria-label="战场" hidden>
@@ -211,6 +220,7 @@
           <button id="unequip-card" class="quiet" type="button" data-en="Unequip Card" hidden>卸下卡牌</button>
         </div>
         <p id="prompt" role="status"></p>
+        <div id="hand-page-controls" hidden></div>
         <div class="hand" id="hand" aria-label="我方手牌"></div>
       </section>
     </section>

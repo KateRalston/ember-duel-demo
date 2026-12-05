@@ -2085,3 +2085,151 @@ body:has(#menu-art-dialog[open]) .front-screen::before {transition:none;}
     to {opacity:1;transform:translateY(0);}
   }
 }
+.compact-pager,.compact-character-tabs {display:none;}
+@media (max-width:760px), (max-height:500px) and (pointer:coarse) {
+  [data-compact-page-hidden] {display:none !important;}
+  .compact-pager:not([hidden]),.compact-character-tabs {display:flex;align-items:center;justify-content:center;gap:10px;}
+  .compact-pager {grid-column:1/-1;margin-block:4px;}
+  .compact-pager .quiet,.compact-character-tabs .quiet {min-width:44px;min-height:36px;}
+  .compact-character-tabs {margin-block:4px;}
+  .compact-character-tabs [aria-pressed="true"] {border-color:var(--panel-accent);color:var(--panel-accent);}
+  .front-screen:has(#characters-screen:not([hidden])) {padding:5px 8px;}
+  .characters-header {padding:5px 2px;gap:5px;}
+  .characters-header .character-picker {width:min(100%,240px);}
+  .character-picker button {max-height:44px;}
+  #characters-screen .characters-stage {display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-rows:auto;gap:5px;}
+  #characters-screen .character-identity {grid-area:1/1;align-self:center;padding:0;}
+  #characters-screen .character-influences {grid-area:1/2;min-width:0;padding:5px;display:grid;gap:4px;justify-items:stretch;}
+  #characters-screen .character-influences h3 {margin:0;font-size:.78rem;}
+  #characters-screen .character-influences button {min-height:30px;padding:3px;font-size:.74rem;white-space:normal;}
+  #characters-screen #character-portrait {height:clamp(135px,57svh,450px);min-height:0;}
+  #characters-screen #character-name {font-size:1rem;margin:6px 0;}
+  #character-passive {font-size:.73rem;line-height:1.37;white-space:normal;}
+  #characters-screen:not([data-character-view="cards"]) #character-cards {display:none;}
+  #characters-screen[data-character-view="cards"] :is(.character-identity,.character-influences) {display:none;}
+  #characters-screen #character-cards {grid-area:1/1/1/-1;overflow:visible;max-height:none;width:100%;padding:6px;}
+  :is(#character-cards,.loadout-items) section:has([data-compact-page-hidden]):not(:has(.profile-card:not([data-compact-page-hidden]),.loadout-tile:not([data-compact-page-hidden]))) {display:none;}
+  #characters-screen .profile-cards {display:flex;flex-wrap:wrap;gap:5px;justify-content:center;}
+  #characters-screen .profile-card {width:min(30%,135px);height:clamp(85px,21svh,138px);min-width:0;}
+  #opponent-portrait {height:min(65svh,545px);}
+  #gallery-screen {padding:8px;}
+  #gallery-screen .gallery-characters {grid-template-columns:repeat(5,minmax(0,1fr));gap:3px;}
+  #gallery-screen .gallery-characters button {padding-inline:0;font-size:clamp(.63rem,2.5vw,.82rem);min-height:36px;}
+  #gallery-screen .gallery-grid {grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;}
+  #gallery-screen .gallery-card {padding:4px;}
+  #gallery-screen .gallery-card img {height:clamp(48px,12svh,102px);width:100%;}
+  #gallery-screen .gallery-card span {font-size:.72rem;}
+  #gallery-screen .gallery-section {margin-top:5px;}
+  .progress-task-layout {grid-template-columns:minmax(0,1fr);}
+  .progress-task-nav {display:flex;flex-wrap:wrap;gap:4px;}
+  .progress-task-nav button {min-height:32px;}
+  .progress-row {padding:5px 7px;gap:4px;}
+  .progress-row button {min-height:32px;padding:3px 7px;}
+  .progress-row progress {height:8px;display:block;}
+  .progress-row small {margin-top:1px;}
+  .save-toolbar {gap:4px;margin-bottom:0;}
+  .save-toolbar button {min-height:32px;padding:2px 6px;}
+  .loadout {grid-template-columns:minmax(0,1fr);gap:4px;}
+  .loadout-character {min-height:0;padding:5px 8px;}
+  .loadout-character>img {object-position:right 25%;}
+  .loadout-character .loadout-slot {max-width:none;}
+  .loadout-character h3 {margin:0;font-size:1rem;}
+  .loadout-slot img {width:17px;height:17px;}
+  .loadout-roster,.loadout-tabs {gap:4px;}
+  :is(.loadout-roster,.loadout-tabs) button {min-height:30px;padding:3px 6px;}
+  .loadout-inventory {grid-template-rows:auto auto auto;gap:4px;}
+  .loadout-items {max-height:none;overflow:visible;padding:5px;}
+  .loadout-items section+section {margin-top:4px;}
+  .loadout-items h3 {margin-bottom:3px;}
+  .loadout-grid {grid-template-columns:repeat(4,minmax(0,1fr));gap:3px;}
+  .loadout-tile {min-height:56px;padding:3px;font-size:.73rem;}
+  .loadout-tile img {width:24px;height:24px;margin:0;}
+  .loadout-details {padding:5px 8px;gap:5px;}
+  .loadout-details img {width:26px;height:26px;}
+  .loadout-details button {min-height:32px;}
+  #difficulty-screen {padding:8px;gap:4px;}
+  .difficulty-options {gap:4px;}
+  .difficulty-options button {min-height:34px;padding:4px;}
+  .difficulty-description {font-size:.72rem;line-height:1.3;}
+}
+@media (orientation:landscape) and (max-height:500px) and (pointer:coarse) {
+  #opponent-portrait {height:68svh;}
+  #gallery-screen .gallery-grid {grid-template-columns:repeat(4,minmax(0,1fr));}
+  #gallery-screen .gallery-card img {height:13svh;}
+  .loadout {grid-template-columns:minmax(145px,.48fr) minmax(0,1fr);}
+  .loadout-roster {grid-column:1/-1;}
+  #characters-screen #character-portrait {height:51svh;}
+}
+.compact-gallery-tabs {display:none;}
+@media (max-width:760px), (max-height:500px) and (pointer:coarse) {
+  .front-screen:not(:has(#front-options:not([hidden]))) {padding:5px 8px;}
+  .front-screen:not(:has(#front-options:not([hidden]))) .game-version {display:none;}
+  .front-screen:has(#characters-screen:not([hidden])) {padding:0;}
+  #characters-screen:not([data-character-view="skills"]) :is(.character-influences>h3,#character-influence,#character-tome,.character-passives) {display:none;}
+  #characters-screen[data-character-view="skills"] :is(.character-identity,#character-menu-portrait,#character-adult-portrait,#character-equipment,#character-use) {display:none;}
+  #characters-screen[data-character-view="skills"] .character-influences {grid-area:1/1/1/-1;justify-self:center;width:min(100%,540px);}
+  #characters-screen .character-influences {align-content:center;}
+  .compact-gallery-tabs {display:flex;gap:5px;margin-block:4px;}
+  .compact-gallery-tabs button {min-height:34px;}
+  .compact-gallery-tabs [aria-pressed="true"] {color:var(--panel-accent);border-color:var(--panel-accent);}
+  #gallery-screen:not([data-view="frames"]) section[aria-labelledby="gallery-frames-title"],
+  #gallery-screen[data-view="frames"] section[aria-labelledby="gallery-portraits-title"] {display:none;}
+  #gallery-screen .gallery-section {padding:4px;}
+  #gallery-screen .gallery-card img {height:clamp(50px,16svh,120px);}
+  #progression-screen header {padding-block:3px;}
+  #progression-content {padding-block:5px;gap:5px;}
+  #progression-status:empty {display:none;}
+  .loadout-character h3 {margin-bottom:3px;}
+  .loadout-slots .loadout-slot {padding:2px 4px;}
+}
+@media (orientation:landscape) and (max-height:500px) and (pointer:coarse) {
+  .front-screen #game-settings {padding:8px;gap:4px;}
+  .front-screen #game-settings label {min-height:43px;}
+  #difficulty-screen {padding:5px;}
+  #difficulty-screen h2 {font-size:1rem;margin:0;}
+  .difficulty-options button {min-height:30px;}
+  #gallery-screen .gallery-card img {height:15svh;}
+  #progression-content .loadout-details button {grid-column:auto;}
+}
+@media (orientation:landscape) and (max-height:500px) and (pointer:coarse) {
+  #characters-screen[data-character-view="skills"] .character-influences {padding:4px;}
+  #characters-screen[data-character-view="skills"] .character-passives {padding:4px;}
+  #characters-screen[data-character-view="skills"] #character-passive {font-size:.69rem;line-height:1.27;}
+  #gallery-screen > .gallery-characters {margin-block:2px;}
+  #gallery-screen .gallery-section {padding:2px;margin-block:2px;}
+  #gallery-screen .gallery-section h3 {margin-block:0 2px;}
+  #gallery-screen .gallery-card img {height:12svh;}
+  #gallery-screen .compact-gallery-tabs {margin-block:2px;}
+  #gallery-screen .compact-pager {margin-block:0;}
+  #progression-screen[data-page="equipment"] .loadout-details {padding:3px;}
+  #progression-screen[data-page="equipment"] .loadout-item,#progression-screen[data-page="equipment"] .loadout-tile {min-height:46px;}
+  #progression-screen[data-page="equipment"] .loadout-character {align-content:start;}
+  #progression-screen[data-page="equipment"] .loadout-inventory {align-content:start;}
+  #progression-screen[data-page="equipment"] :is(.loadout-roster,.loadout-tabs) button {min-height:27px;}
+}
+#hand-page-controls {display:none;}
+@media (max-width:760px), (max-height:500px) and (pointer:coarse) {
+  #hand-page-controls:not([hidden]):has(.compact-pager:not([hidden])) {display:block;pointer-events:auto;}
+  #hand-page-controls .compact-pager {margin:0;gap:5px;}
+  #hand-page-controls .compact-pager button {min-height:30px;}
+  #hand .card+.card {margin-inline-start:2px;}
+  #history #log {margin-block:6px;font-size:.78rem;line-height:1.35;}
+  .victory[open] .victory-layout {padding:8px;gap:5px;}
+  .victory[open] #victory-portrait {height:30svh;}
+  .victory-summary {padding:4px;}
+  .victory-summary h2 {font-size:clamp(1.25rem,5vw,1.75rem);}
+  #victory-character {margin-top:3px;font-size:.9rem;}
+  .victory-stats {grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;margin:6px 0;}
+  .victory-stats div {display:grid;gap:2px;font-size:.75rem;}
+  .victory-charts {grid-template-columns:repeat(2,minmax(0,1fr));gap:4px;margin-bottom:6px;}
+  .victory-charts figure {padding:4px;}
+  .victory-charts figcaption {flex-wrap:wrap;gap:2px;font-size:.69rem;}
+  .victory-charts canvas {height:clamp(45px,13svh,100px);}
+  .victory-actions {gap:4px;}
+  .victory-actions button {min-height:36px;}
+  #gallery-image-viewport {height:min(55svh,460px);}
+}
+@media (orientation:landscape) and (max-height:500px) and (pointer:coarse) {
+  .victory[open] .victory-layout {align-items:center;}
+  .victory[open] #victory-portrait {height:74svh;position:static;}
+}
