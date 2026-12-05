@@ -10,7 +10,7 @@
   <meta name="description" content="在看不到尽头的灰白办公室里布置速度骰，展开一对一的卡牌拼点。">
   <title>速度拼点 · 卡牌战斗 Demo</title>
   <!-- online-update:start -->
-  <meta name="game-release" content="v2.44">
+  <meta name="game-release" content="v2.70">
   <script>
     if (location.protocol === "https:" || location.protocol === "http:") {
       const installed = document.querySelector('meta[name="game-release"]').content;
@@ -33,12 +33,16 @@
     }
   </script>
   <!-- online-update:end -->
-  <link rel="stylesheet" href="style.css?v=v2.44">
-  <script src="combat.js?v=v2.44" defer></script>
-  <script src="ground.js?v=v2.44" defer></script>
-  <script src="game.js?v=v2.44" defer></script>
-  <script src="recruit-page.js?v=v2.44" defer></script>
-  <script src="progression.js?v=v2.44" defer></script>
+  <link rel="stylesheet" href="style.css?v=v2.70">
+  <link rel="stylesheet" href="buttons.css?v=v2.70">
+  <script>window.AIG_PUBLIC_BUILD=true;</script>
+  <script src="combat.js?v=v2.70" defer></script>
+  <script src="ground.js?v=v2.70" defer></script>
+  <script src="probe-party.js?v=v2.70" defer></script>
+  <script src="game.js?v=v2.70" defer></script>
+  <script src="recruit-page.js?v=v2.70" defer></script>
+  <script src="progression.js?v=v2.70" defer></script>
+  <script src="expedition-pages.js?v=v2.70" defer></script>
 </head>
 <body>
   <main class="game">
@@ -51,7 +55,7 @@
             <strong id="menu-afterglow-value">—</strong>
           </div>
           <div class="menu-main-actions">
-            <button id="start-game" type="button" data-en="Start Game">开始游戏</button>
+            <button id="start-game" data-button-style="primary" type="button" data-en="Start Game">开始游戏</button>
           <div class="menu-destinations">
             <button id="characters-open" type="button" data-en="Characters">角色</button>
             <button data-progress-open="recruit" type="button" data-en="Recruit">招募</button>
@@ -68,6 +72,26 @@
             <button id="exit-game" type="button" data-en="Exit">退出</button>
           </div>
         </nav>
+        <section class="front-options" id="play-mode-screen" aria-labelledby="play-mode-title" hidden>
+          <h2 id="play-mode-title" data-en="Game Mode">游戏模式</h2>
+          <button id="mode-sparring" data-button-style="primary" type="button" data-en="Sparring">切磋</button>
+          <button id="mode-expedition" data-button-style="primary" type="button" data-en="Probe Construction">探针构建</button>
+          <button id="mode-back" data-button-style="text" type="button" data-en="Back">返回</button>
+        </section>
+        <section id="expedition-mode" aria-label="探针构建" hidden>
+          <div id="expedition-toolbar" hidden>
+            <button id="expedition-menu" data-button-style="text" type="button" aria-haspopup="dialog" data-en="Probe Menu">构建菜单</button>
+          </div>
+          <iframe title="探针构建"></iframe>
+        </section>
+        <dialog id="expedition-pause" aria-labelledby="expedition-pause-title">
+          <h2 id="expedition-pause-title" data-en="Probe Construction">探针构建</h2>
+          <button id="expedition-continue" data-button-style="primary" type="button" data-en="Continue">继续构建</button>
+          <div class="expedition-pause-actions">
+            <button id="expedition-leave" data-button-style="text" type="button" data-en="Leave for Now">暂离</button>
+            <button id="expedition-exit" type="button" data-en="End Run">终止构建</button>
+          </div>
+        </dialog>
         <section id="characters-screen" aria-labelledby="characters-title" hidden>
           <header class="characters-header">
             <h2 id="characters-title" data-en="Characters" tabindex="-1">角色</h2>
@@ -78,7 +102,7 @@
               <button type="button" data-character-choice="claude" aria-pressed="false"><span class="sr-only">Claude</span></button>
               <button type="button" data-character-choice="gemini" aria-pressed="false"><span class="sr-only">Gemini</span></button>
             </div>
-            <button id="characters-back" type="button" class="quiet" data-en="Back">返回</button>
+            <button id="characters-back" data-button-style="text" type="button" class="quiet" data-en="Back">返回</button>
           </header>
           <div class="characters-stage">
             <div id="character-cards" tabindex="0" role="region" aria-label="角色卡牌"></div>
@@ -101,9 +125,8 @@
               </div>
               <div class="character-actions">
               <button id="character-menu-portrait" class="quiet" type="button" aria-pressed="false">设为展示立绘</button>
-              <button id="character-adult-portrait" class="quiet" type="button" aria-pressed="false" hidden>18+ 立绘</button>
               <button id="character-equipment" class="quiet" type="button" data-en="Equipment">装备</button>
-              <button id="character-use" class="quiet" type="button" aria-live="polite">使用角色</button>
+              <button id="character-use" data-button-style="primary" class="quiet" type="button" aria-live="polite">使用角色</button>
               </div>
             </aside>
           </div>
@@ -111,7 +134,7 @@
         <section id="gallery-screen" aria-labelledby="gallery-title" hidden>
           <header class="gallery-header">
             <h2 id="gallery-title" data-en="Gallery" tabindex="-1">画廊</h2>
-            <button id="gallery-back" class="quiet" type="button" data-en="Back">返回</button>
+            <button id="gallery-back" data-button-style="text" class="quiet" type="button" data-en="Back">返回</button>
           </header>
           <div class="gallery-characters" role="group" aria-labelledby="gallery-title">
             <button type="button" data-gallery-character="blue-swordfighter" aria-pressed="false" data-en="Hosin">赫辛</button>
@@ -138,8 +161,8 @@
             <h2 id="opponent-title" data-en="Select an opponent">选择敌方</h2>
             <div class="opponent-list" role="group" aria-labelledby="opponent-title"></div>
             <div class="opponent-actions">
-              <button id="opponent-back" class="quiet" type="button" data-en="Back">返回</button>
-              <button id="opponent-confirm" class="quiet" type="button" data-en="Confirm opponent">确认敌方</button>
+              <button id="opponent-back" data-button-style="text" class="quiet" type="button" data-en="Back">返回</button>
+              <button id="opponent-confirm" data-button-style="primary" class="quiet" type="button" data-en="Confirm opponent">确认敌方</button>
             </div>
           </div>
           <figure class="opponent-preview">
@@ -171,26 +194,26 @@
               <span id="difficulty-fear" class="difficulty-description" data-en="The opponent has 3,500 HP, deals 50% more damage, and applies 1 extra Influence stack on hit. Your card dice roll 1 lower. Enemy card dice use their full ranges.">敌方有 3500 点体力，伤害提高 50%，命中额外施加 1 层影响点。你的卡牌骰点数 −1，敌方使用原始点数范围。</span>
             </button>
           </div>
-          <button id="difficulty-back" type="button" data-en="Back">返回</button>
+          <button id="difficulty-back" data-button-style="text" type="button" data-en="Back">返回</button>
         </section>
         <form class="front-options" id="game-settings" aria-labelledby="settings-title" hidden>
           <h2 id="settings-title" data-en="Settings">设置</h2>
           <label><span data-en="Language">语言</span><select id="language"><option value="zh">简体中文</option><option value="en">English</option></select></label>
           <label><span data-en="Age rating">年龄级别</span><select id="age-rating"><option value="13">13+</option><option value="16">16+</option></select></label>
           <button id="console-open" type="button" data-en="Console">控制台</button>
-          <button id="settings-back" type="button" data-en="Back">返回</button>
+          <button id="settings-back" data-button-style="text" type="button" data-en="Back">返回</button>
         </form>
         <section class="front-options" id="exit-screen" aria-labelledby="exit-title" hidden>
           <h2 id="exit-title" tabindex="-1" data-en="Game exited">已退出</h2>
           <p data-en="The browser kept this tab open. Close it to leave, or return to the main menu.">浏览器保留了此标签页。你可以关闭标签页，或返回主菜单。</p>
-          <button id="exit-back" type="button" data-en="Return to Menu">返回主菜单</button>
+          <button id="exit-back" data-button-style="text" type="button" data-en="Return to Menu">返回主菜单</button>
         </section>
         <section id="progression-screen" aria-labelledby="progression-title" hidden>
-          <header><h2 id="progression-title"></h2><span id="progression-balance"></span><button id="progression-back" class="quiet" type="button" data-en="Back">返回</button></header>
+          <header><h2 id="progression-title"></h2><span id="progression-balance"></span><button id="progression-back" data-button-style="text" class="quiet" type="button" data-en="Back">返回</button></header>
           <p id="progression-status" role="status"></p>
           <div id="progression-content"></div>
         </section>
-        <p class="game-version" id="game-version">v2.44</p>
+        <p class="game-version" id="game-version">v2.70</p>
       </div>
     </section>
     <section class="arena" id="arena" aria-label="战场" hidden>
@@ -201,7 +224,7 @@
         <nav class="menu-panel" id="menu" aria-label="战斗菜单" hidden>
           <button id="reset" type="button">重新开始</button>
           <button id="history-button" type="button">战斗记录</button>
-          <button id="return-title" type="button">返回主菜单</button>
+          <button id="return-title" data-button-style="text" type="button">返回主菜单</button>
         </nav>
       </div>
       <button class="icon-button battle-action auto-plan-button" id="auto-plan" type="button" aria-label="自动排牌" aria-keyshortcuts="P" title="自动排牌（P）" hidden>
@@ -308,8 +331,8 @@
             <figure data-side="a"><figcaption><strong data-en="Ally HP">我方体力</strong><span></span></figcaption><canvas role="img" aria-label="我方体力曲线"></canvas></figure>
           </div>
           <div class="victory-actions">
-            <button id="victory-replay" type="button" class="quiet" data-en="Play again" autofocus>再战一场</button>
-            <button id="victory-menu" type="button" class="quiet" data-en="Main menu">返回主菜单</button>
+            <button id="victory-replay" data-button-style="primary" type="button" class="quiet" data-en="Play again" autofocus>再战一场</button>
+            <button id="victory-menu" data-button-style="text" type="button" class="quiet" data-en="Main menu">返回主菜单</button>
           </div>
         </section>
       </div>

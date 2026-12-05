@@ -1,6 +1,15 @@
 "use strict";
 
 const officeScene = { width: 1672, height: 941, carpetEdge: .66, verticalAlignment: .55 };
+const battlePlatforms = {
+  office:{left:.02,right:.98,top:.67,bottom:.94},
+  library:{left:.015,right:.985,top:.66,bottom:.98},
+  sanctuary:{left:.015,right:.985,top:.66,bottom:.98},
+  observatory:{left:.015,right:.985,top:.67,bottom:.98},
+  archive:{left:.02,right:.98,top:.72,bottom:.94},
+  maintenance:{left:.015,right:.985,top:.72,bottom:.92},
+  core:{left:.02,right:.98,top:.69,bottom:.98},
+};
 
 function clamp(value, min, max) {
   return Math.max(min, Math.min(max, value));
@@ -22,6 +31,31 @@ function officeFloor(width, height, landscape = false) {
     top: landscape ? Math.min(bottom - 12, Math.max(height * .52, carpet + 6))
       : Math.min(bottom - Math.min(height * .2, 82), carpet + 6),
     width: Math.max(1, width - margin * 2),
+    bottom,
+  };
+}
+
+function battleSceneFloor(width, height, sceneId, landscape = false) {
+  const platform = battlePlatforms[sceneId] ?? battlePlatforms.office;
+  const scale = Math.max(width / officeScene.width, height / officeScene.height);
+  const originalWidth = officeScene.width * scale;
+  const originalHeight = officeScene.height * scale;
+  const sceneWidth = originalWidth / .68;
+  const sceneHeight = originalHeight / .68;
+  const sceneLeft = (width - sceneWidth) / 2;
+  const sceneTop = (height - originalHeight) * (landscape ? .8 : officeScene.verticalAlignment)
+    + (originalHeight - sceneHeight) / 2;
+  const margin = Math.max(6, Math.min(18, width * .012));
+  const left = clamp(sceneLeft + sceneWidth * platform.left, margin, width - margin);
+  const right = clamp(sceneLeft + sceneWidth * platform.right, left + 1, width - margin);
+  const top = clamp(sceneTop + sceneHeight * platform.top, height * .4, height - 42);
+  const bottom = clamp(sceneTop + sceneHeight * platform.bottom, top + 40, height - Math.max(4, height * .008));
+  return {
+    sceneScale: scale,
+    sceneId,
+    left,
+    top,
+    width: Math.max(1, right - left),
     bottom,
   };
 }

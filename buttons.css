@@ -1,0 +1,58 @@
+/* Shared presentation for ordinary game buttons. Illustrated controls keep their own skin. */
+button:not(:is(
+  [data-button-exempt],[data-progress-open="recruit"],[data-character-choice],
+  .card,.card-select,.die,.avatar,.sprite-avatar,.influence-button,.influence-help,
+  .battle-action,.node,.gallery-card,.product,.advance-area
+)) {
+  background: #142026b3 !important;
+  color: #f2f4f1 !important;
+  border: 1px solid #b6c5cb66 !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+}
+button:not(:disabled):not(:is(
+  [data-button-exempt],[data-progress-open="recruit"],[data-character-choice],
+  .card,.card-select,.die,.avatar,.sprite-avatar,.influence-button,.influence-help,
+  .battle-action,.node,.gallery-card,.product,.advance-area
+)):is(:hover,[aria-pressed="true"],[aria-selected="true"],[aria-current="true"]) {
+  border-color: #e5c58a !important;
+  color: #fff !important;
+}
+button[data-button-style="text"]:not([data-button-exempt]),
+.menu-utilities button:not([data-button-exempt]) {
+  background: transparent !important;
+  border-color: transparent !important;
+  color: #d5dddd !important;
+}
+button[data-button-style="text"]:not([data-button-exempt]):hover:not(:disabled),
+.menu-utilities button:hover:not(:disabled) {
+  border-color: transparent !important;
+  color: #fff !important;
+}
+button[data-button-style="primary"]:not([hidden],[data-button-exempt]) {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .8em;
+  background: #e1e4df !important;
+  color: #182225 !important;
+  border: 0 !important;
+  border-inline-start: 4px solid #dfb976 !important;
+  font-weight: 750;
+}
+button[data-button-style="primary"]:hover:not(:disabled) {
+  background: #f6f4e8 !important;
+  color: #182225 !important;
+}
+button[data-button-style="primary"]::after {
+  content: "";
+  display: block;
+  flex: 0 0 auto;
+  width: .48em;
+  height: .48em;
+  margin-inline-end: .25em;
+  border: 0;
+  border-block-start: 2px solid currentColor;
+  border-inline-end: 2px solid currentColor;
+  transform: rotate(45deg);
+}

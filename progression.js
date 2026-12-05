@@ -543,6 +543,23 @@
     recruitHistoryLimit,
     acknowledge:()=>{if(slot().pending)commit(profile=>{profile.pending=null;});},
     balance:()=>slot().balance,
+    activeSaveSlot:()=>state.active,
+    settleProbeRun(runId,passed,saveSlot = state.active) {
+      const amount = Math.min(10000,Math.max(0,passed) * 1000);
+      if (typeof runId !== "string" || !runId || !Number.isInteger(passed) || passed < 0) throw Error("无效的探针构建结算。");
+      if (!amount) return 0;
+      const current = state.slots[saveSlot];
+      if (!current) throw Error("找不到本次构建所属的存档。");
+      if (Object.hasOwn(current.probeReceipts ?? {},runId)) return current.probeReceipts[runId];
+      return commit((_,draft) => {
+        const profile = draft.slots[saveSlot];
+        (profile.probeReceipts ??= Object.create(null))[runId] = amount;
+        profile.balance += amount;
+        (profile.pendingBattleRewards ??= []).push(amount);
+        profile.updatedAt = Date.now();
+        return amount;
+      });
+    },
     grantConsoleEquipment(){
       return commit(profile=>{
         let added=0;

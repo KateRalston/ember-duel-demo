@@ -3,6 +3,11 @@
 const handSize = 6;
 const handLimit = 7;
 const speedSlots = ["①", "②", "③", "④"];
+const battleParams = new URLSearchParams(window.__expeditionQuery ?? location.search);
+const nativeProbeParam = battleParams.get("battle") ?? battleParams.get("probeBattle");
+const nativeProbe = nativeProbeParam && parent !== window ? normalizeBattleConfig(JSON.parse(nativeProbeParam)) : null;
+const publicBuild = window.AIG_PUBLIC_BUILD === true;
+let nativeProbeSuspended = false;
 const opposedArrows = "<span></span><span></span>";
 const attentionCap = 8;
 const roundDrawCount = 3;
@@ -44,7 +49,7 @@ const gptUltimate = {
 const claudeTomeThreshold = 8;
 const claudeTomeCap = 10;
 const claudeUltimate = {
-  ...card("crossed-axiom", "交刃断章", "ultimate", "", 0, strike(35, 100)),
+  ...card("crossed-axiom", "交刃断章", "ultimate", "", 0, strike(30, 75)),
   type: "pursuit", ultimate: "tome",
 };
 const geminiStarCap = 6;
@@ -66,7 +71,7 @@ const influenceDetails = {
     "Switch between melee, firearm and area cards to gain 40% HP damage on every strike die of the new card and 1 Star on its first hit. The first successful card sets your attack type. Gain at most 3 Stars per round and hold up to 6 across rounds. At 6, gain the free Starfall next round. It spends all 6 Stars and rolls one 45–55 strike die with 5 rerolls, each resolving a separate arena-wide wave whose roll is the base damage for both HP and poise.",
   ],
   knowledge: ["每次命中敌方获得 2 层。每层常态增伤 5%，每满 30 层，拼点威力 +1。每回合结束减少 3 层。", "Gain 2 stacks per hit. Each stack adds 5% damage. Gain +1 clash power per 30 stacks. Lose 3 stacks at round end."],
-  tome: ["每累计打出 3 张牌获得 2 层，出牌计数跨回合保留，最多 10 层。回合结束时，未满 10 层则减少 1 层，满 10 层则保留。达到 8 层时获得零费追击牌「交刃断章」。单枚攻击骰为 35–100。命中时消耗全部古籍，将伤害乘以命中前的古籍层数，再加上命中前的学识层数，同时结算为体力和状态伤害。", "Gain 2 stacks for every 3 cards played, up to 10. Card progress carries across rounds. At round end, lose 1 Ancient Tome stack unless already at the 10-stack cap. At 8 stacks, gain Crossed Axiom, a free pursuit with one 35–100 Strike die. On hit, spend all Ancient Tome stacks and multiply damage by the pre-hit Ancient Tome stacks, then add the pre-hit Knowledge stacks. The result deals both HP and poise damage."],
+  tome: ["每打出一张非大招牌获得 1 层，最多 10 层。回合结束时，未满 10 层则减少 1 层，满 10 层则保留。达到 8 层时获得零费追击牌「交刃断章」。单枚攻击骰为 30–75。命中时消耗全部古籍，每层古籍使伤害提高 25%，再追加命中前学识层数的一半，同时结算为体力和状态伤害。", "Gain 1 Ancient Tome stack whenever you play a non-ultimate card, up to 10. At round end, lose 1 stack unless already at the 10-stack cap. At 8 stacks, gain Crossed Axiom, a free pursuit with one 30–75 Strike die. On hit, spend all Ancient Tome stacks; each stack adds 25% damage, then add half the pre-hit Knowledge stacks. The result deals both HP and poise damage."],
   oppression: [
     "敌方每次进入无措，赫辛获得 1 层压迫，最多 4 层。满 4 层后，下回合获得 0 费追击牌「弃锋」。开始结算时消耗 4 层。\n弃锋只有一枚 2–3 点攻击骰。拼点平局时重投。拼赢或单方面攻击时正常结算。拼输时获得 100 点护盾，本回合尚未使用的骰子全部作废，下回合获得「回锋」。\n回锋是 0 费追击牌。首骰 20–35，拼赢时使敌方本回合尚未使用的骰子全部作废。第二骰 50–55，体力伤害增加 600%，命中施加 10 层偏移。",
     "Hexin gains 1 Oppression each time the enemy becomes staggered, up to 4. At 4 stacks, gain the free pursuit card Sundered Guard next round. Resolving it consumes all 4 stacks.\nSundered Guard has one 2–3 Strike die. Reroll ties. A win or unopposed attack resolves normally. On a clash loss, gain 100 shield, forfeit all unused dice this round, and gain Returning Edge next round.\nReturning Edge is free. Its first die rolls 20–35 and destroys all enemy unused dice on a clash win. Its second die rolls 50–55, deals 600% more HP damage, and applies 10 Displacement on hit.",
@@ -149,7 +154,7 @@ const characterPassives = {
     "星辉｜交替使用近战、枪械和范围攻击。命中类型与上一张成功命中的牌不同时，本牌每枚攻击骰的体力伤害提高 40%，首次命中获得 1 颗星。详情见影响点。",
     "Starlight — Alternate between melee, firearm and area attacks. A card of a different type from the last successful card deals 40% more HP damage on all its strike dice and grants 1 Star on its first hit.",
   ],
-  claude: ["每次命中获得 2 层学识，每回合结束失去 3 层。每层学识使伤害增加 5%，每满 30 层使拼点威力 +1。每累计打出 3 张牌获得 2 层古籍，出牌计数跨回合保留。回合结束时，未满 10 层则减少 1 层，满 10 层则保留。达到 8 层时获得「交刃断章」。", "Gain 2 Knowledge per hit and lose 3 at round end. Each stack adds 5% damage and every 30 stacks add 1 clash power. Gain 2 Ancient Tome stacks for every 3 cards played, up to 10. Card progress carries across rounds. At round end, lose 1 Ancient Tome stack unless already at the 10-stack cap. At 8 stacks, gain Crossed Axiom."],
+  claude: ["每次命中获得 2 层学识，每回合结束失去 3 层。每层学识使伤害增加 5%，每满 30 层使拼点威力 +1。每打出一张非大招牌获得 1 层古籍，最多 10 层。回合结束时，未满 10 层则减少 1 层，满 10 层则保留。达到 8 层时获得「交刃断章」。", "Gain 2 Knowledge per hit and lose 3 at round end. Each stack adds 5% damage and every 30 stacks add 1 clash power. Gain 1 Ancient Tome stack whenever you play a non-ultimate card, up to 10. At round end, lose 1 stack unless already at the 10-stack cap. At 8 stacks, gain Crossed Axiom."],
   deepseek: [
     "深海｜追击打出伤害时，付费牌每骰加 3 层，零费牌每骰加 2 层。叠满 20 层后，下一枚打出伤害的追击、范围或枪械攻击骰会引爆。\n海压｜开局体力和体力上限从 200 提高到 230。受到的影响点体力、状态伤害降低 35%，最终伤害向下取整。每次引爆还会积攒海压，每层增伤 15%，攒满 5 层获得「万顷沉渊」。\n持恒｜回合结束时，先回复敌方当前深海层数的一半体力，再按本回合命中的攻击骰数量补深海。",
     "Deep Sea — Each damaging pursuit die adds 3 stacks on paid cards or 2 on free cards. At 20 stacks, the next damaging pursuit, area, or gun die detonates Deep Sea.\nSea Pressure — Start with 230 HP instead of 200, with a maximum of 230. Take 35% less HP and poise damage from influences, rounded down after the reduction. Detonations also build Sea Pressure. Each stack adds 15% damage, and 5 stacks unlock Abyssal Deluge.\nPersistence — At round end, first heal for half the enemy’s current Deep Sea stacks. Then add 1 stack for each attack die that hit this round.",
@@ -465,12 +470,25 @@ function diceDamageScale(actor, target, boostedGun, ignoreStagger = false, press
   return (attackPercent + (enemyDeepSea ? 0 : seaPressureBonus)) * targetPercent * (boostedGun ? 3 : 2);
 }
 
+function nativeProbeHitPoints(die, spec) {
+  let points = roll(spec.min, spec.max);
+  if (!nativeProbe || die.unit !== "a" || spec.type !== "strike") return points;
+  const effects = game.probeEffects;
+  if (die.card?.weapon && !effects.sight && game.probeRelics.has("brass-sight")) {
+    effects.sight = true;
+    points += 2;
+  }
+  if (effects.linked > 0) { effects.linked--; points += 2; }
+  return points;
+}
+
 function claudeClashPower(unit) {
   return Math.floor(unit.influences.knowledge / 30);
 }
 
 function claudeUltimateDamage(unroundedDamage, actor) {
-  return Math.floor(unroundedDamage * actor.influences.tome) + actor.influences.knowledge;
+  return Math.floor(unroundedDamage * (1 + actor.influences.tome * .25))
+    + Math.floor(actor.influences.knowledge * .5);
 }
 
 function grantClaudeUltimate() {
@@ -497,7 +515,7 @@ function enemyUltimateCard() {
 }
 
 function canAct(die) {
-  const unit = game.units[die.unit];
+  const unit = die.owner?.unit ?? game.units[die.unit];
   return unit.hp > 0 && !staggered(unit);
 }
 
@@ -515,7 +533,47 @@ function combatDiceFor(card) {
 }
 
 function attentionLeft() {
-  return game.attention - game.allies.reduce((spent, die) => spent + (die.card?.cost ?? 0), 0);
+  const discount = game.probeEffects?.discount && game.allies.some(die => die.card?.cost && die.card.dice.some(spec => spec.type === "strike")) ? 1 : 0;
+  return game.attention - game.allies.reduce((spent, die) => spent + (die.card?.cost ?? 0), 0) + discount;
+}
+
+function renderNativeProbe() {
+  ui.arena.querySelector(".native-probe")?.remove();
+  const details = document.createElement("details");
+  details.className = "native-probe";
+  const title = document.createElement("summary");
+  title.textContent = "探针";
+  const effects = [
+    "最大体力 +"+Math.round((nativeProbe.stats.hp-1)*100)+"%",
+    "生命伤害 +"+Math.round((nativeProbe.stats.damage-1)*100)+"%",
+    "失衡伤害 +"+Math.round((nativeProbe.stats.pressure-1)*100)+"%",
+  ];
+  if (nativeProbe.stage > 1) effects.push("每回合额外获得 "+(nativeProbe.stage-1)+" 点注意力");
+  if (nativeProbe.opening) effects.push("开场获得 "+nativeProbe.opening[1]+" 层"+influenceNames[nativeProbe.opening[0]]);
+  if (nativeProbe.enemy === "lavender-dragon") effects.push("每张攻击牌首次命中额外施加 "+nativeProbe.stage+" 层寒意");
+  if (nativeProbe.stage > 1 && nativeProbe.enemy === "blue-swordfighter") effects.push("回锋失衡伤害额外 +"+(nativeProbe.stage === 2 ? 15 : 25)+"%");
+  if (nativeProbe.stage > 1 && nativeProbe.enemy === "gemini") effects.push("每回合首次得星额外 +1 星");
+  if (nativeProbe.stage > 1 && nativeProbe.enemy === "claude") effects.push("每回合首次获得古籍额外 +1 层");
+  if (nativeProbe.stage > 1 && nativeProbe.enemy === "deepseek") effects.push("每回合首次连发命中额外 +1 层海压");
+  if (nativeProbe.stage === 3 && nativeProbe.enemy === "deepseek") effects.push("万顷沉渊额外返还 1 层海压");
+  if (nativeProbe.stage === 3 && nativeProbe.enemy === "lavender-dragon") effects.push("霜陨三响结算后额外保留 10 层寒意");
+  const boost = {fortify:"加固 · 最大体力额外 +15%",assault:"强攻 · 生命伤害额外 +15%",initiative:"抢先 · 首回合额外 +1 注意力"}[nativeProbe.boost];
+  if (boost) effects.push(boost);
+  const list = document.createElement("ul");
+  for (const effect of effects) {
+    const item = document.createElement("li");
+    item.textContent = effect;
+    list.append(item);
+  }
+  details.append(title,list);
+  ui.arena.append(details);
+}
+
+function sendNativeProbeResult(won) {
+  if (!nativeProbe || !game) return;
+  const allies = probeParty ? probeParty.allies.map(member => member.unit) : [game.units.a];
+  parent.postMessage({type:"aig-battle-result",mode:nativeProbe.mode ?? null,won,
+    party:allies.map(({character,hp}) => ({character,hp:Math.max(0,Math.round(hp))}))},"*");
 }
 
 function createOpponent(character, level, tutorial) {
@@ -537,19 +595,31 @@ function battleOpponent(player, tutorial) {
   return tutorial ? shuffle(opponents)[0] : opponents.includes(settings.opponent) ? settings.opponent : opponents[0];
 }
 
+function battleSceneId(arenaImage) {
+  if (nativeProbe?.scene) return nativeProbe.scene;
+  const background = nativeProbe?.background ?? "";
+  for (const scene of ["archive","maintenance","core"]) {
+    if (background.includes(scene+"-battle")) return scene;
+  }
+  if (arenaImage === "claude-infinite-library.png") return "library";
+  if (arenaImage === "gpt-frostcrystal-sanctuary.png") return "sanctuary";
+  if (arenaImage === "gemini-star-orbit-observatory.png") return "observatory";
+  return "office";
+}
+
 function reset(tutorial = game?.tutorial ?? false, opponent = battleOpponent(settings.character, tutorial)) {
   game?.controller.abort();
   stopActionSounds();
   setBattlePaused(false);
   clearScene({ clearPopups: true });
   Object.assign(playerCamera, { zoom: 1, x: 0, y: 0 });
-  const difficulty = tutorial ? "easy" : settings.difficulty;
-  const level = difficultyLevels[difficulty];
+  const difficulty = tutorial || nativeProbe ? "easy" : settings.difficulty;
+  const level = nativeProbe ? {...difficultyLevels.easy,health:nativeProbe.maxEnemyHP,enemyDicePenalty:0} : difficultyLevels[difficulty];
   const training = difficulty === "training";
   const playerDicePenalty = level.playerDicePenalty ?? 0;
-  const player = settings.character;
+  const player = nativeProbe?.player.character ?? settings.character;
   const playerHealth = player === "deepseek" ? Math.floor(standardPlayerStats.health * 115 / 100) : standardPlayerStats.health;
-  const arenaImage = {
+  const arenaImage = nativeProbe?.background ?? {
     claude: "claude-infinite-library.png",
     gemini: "gemini-star-orbit-observatory.png",
     "lavender-dragon": "gpt-frostcrystal-sanctuary.png",
@@ -557,20 +627,26 @@ function reset(tutorial = game?.tutorial ?? false, opponent = battleOpponent(set
   ui.world.classList.toggle("character-arena", Boolean(arenaImage));
   if (arenaImage) ui.world.style.setProperty("--arena-image", `url("${imageUrl(arenaImage)}")`);
   else ui.world.style.removeProperty("--arena-image");
-  const cards = characterDecks[player].map(card => penalizeCard(card, playerDicePenalty));
+  const sceneId = battleSceneId(arenaImage);
+  const cards = nativeProbe ? probePlayerDeck(player) : characterDecks[player].map(card => penalizeCard(card, playerDicePenalty));
   const lessonHand = [...cards.filter(card => card.type === "pursuit").slice(0, handSize - 2),
     ...cards.filter(card => card.type === "area" && !card.weapon).slice(0, 2)];
   const { enemy, ...enemyState } = createOpponent(opponent, level, tutorial);
   const deck = training ? [] : shuffle(tutorial ? cards.filter(card => !lessonHand.includes(card)) : cards);
   const playerUnit = unit(player, "A", { ...standardPlayerStats, health: playerHealth, dicePenalty: playerDicePenalty }, .15, .41, 1);
+  if (nativeProbe) {
+    playerUnit.hp = Math.min(playerHealth,nativeProbe.player.hp);
+    if (nativeProbe.opening) enemy.influences[nativeProbe.opening[0]] = nativeProbe.opening[1];
+  }
   game = {
     tutorial,
     difficulty,
+    sceneId,
     round: 0,
     progressionMetrics: {},
     healthHistory: [],
     damageDealt: 0,
-    equipment: window.aigProgression?.battleEquipment(player) ?? {},
+    equipment: nativeProbe ? {} : window.aigProgression?.battleEquipment(player) ?? {},
     equipmentTriggered: new Set(),
     equipmentFocus: 0,
     controller: new AbortController(),
@@ -583,7 +659,9 @@ function reset(tutorial = game?.tutorial ?? false, opponent = battleOpponent(set
       a: playerUnit,
       e: enemy,
     },
+    probeRelics:new Set(nativeProbe?.relics ?? []),
   };
+  if (nativeProbe?.kind === "boss") renderNativeProbe();
   recordHealthChange();
   ui.log.replaceChildren();
   ui.hand.replaceChildren();
@@ -591,7 +669,11 @@ function reset(tutorial = game?.tutorial ?? false, opponent = battleOpponent(set
   if (fireEquipment("star-clasp")) playerUnit.influences.star = 1;
   if (fireEquipment("buffer-plate")) playerUnit.shield += 12;
   playActionSound("fighter-ready");
-  startRound();
+  if (nativeProbe && (nativeProbe.party.length > 1 || nativeProbe.enemies.length > 1)) {
+    initializeProbeParty();
+    probeRoundStart();
+  } else startRound();
+  if (nativeProbeSuspended) setBattlePaused(true);
 }
 
 function fireEquipment(id, repeat = false) {
@@ -636,6 +718,10 @@ function equipmentOnClash(entries, winner) {
 
 async function startRound() {
   game.round += 1;
+  if (nativeProbe) {
+    game.probeEffects = {ring:0,prism:false,core:false,sight:false,linked:null,types:new Set(),bossCharge:false,discount:game.probeOrbitNext ?? false};
+    game.probeOrbitNext = false;
+  }
   game.equipmentPursuitStreak = 0;
   game.equipmentSwitches = 0;
   game.equipmentCardsPlayed = 0;
@@ -657,7 +743,8 @@ async function startRound() {
   game.draft = null;
   game.attention = Math.min(attentionCap, game.attention + attentionRecovery + game.units.a.focusBonus + game.equipmentFocus);
   game.equipmentFocus = 0;
-  game.enemyAttention = Math.min(attentionCap, game.enemyAttention + enemyAttentionRecovery + game.units.e.focusBonus);
+  const probeFocus = nativeProbe ? nativeProbe.stage-1 + Number(game.round === 1 && nativeProbe.boost === "initiative") : 0;
+  game.enemyAttention = Math.min(attentionCap, game.enemyAttention + enemyAttentionRecovery + game.units.e.focusBonus + probeFocus);
   for (const unit of Object.values(game.units)) {
     unit.focusBonus = 0;
     unit.reserve = [];
@@ -817,7 +904,7 @@ function drawRoundCards() {
 }
 
 function targetOwner(id, source) {
-  return game.allies.find(ally => ally.id !== source.id && ally.target === id);
+  return allProbeDice("a").find(ally => ally.id !== source.id && ally.target === id);
 }
 
 function makePlan(targetOverride) {
@@ -835,7 +922,7 @@ function makePlan(targetOverride) {
   const freeAllies = allies.filter(ally => !allyActions.some(action => action.opponent && action.die.id === ally.id));
   const enemyActions = enemies
     .filter(enemy => !enemy.area && !allyActions.some(action => action.opponent?.id === enemy.id))
-    .map((enemy, index) => ({ die: { ...enemy, target: freeAllies[index].id } }));
+    .map((enemy, index) => ({ die: { ...enemy, target: freeAllies[index]?.id ?? game.dice.a.id } }));
   const gunActions = enemies.filter(enemy => enemy.area).map(die => ({ die }));
   return [...enemyActions, ...allyActions, ...gunActions].sort((left, right) => priority(right) - priority(left));
 }
@@ -908,9 +995,9 @@ function planValue(result, actor, target, card, boostedGun = false) {
   return hpLoss + shieldSpent + chillAbsorbed + poiseLoss * .45 + effectValue - (damage ? influenceDamage(actor, actor.influences.chill) : 0);
 }
 
-function expectedExchange(card, opposingCard) {
+function expectedExchange(card, opposingCard, target = game.units.e) {
   const player = game.units.a;
-  const enemy = game.units.e;
+  const enemy = target;
   const left = combatDiceFor(card);
   const right = combatDiceFor(opposingCard);
   const memo = new Map();
@@ -972,7 +1059,7 @@ function bestCardAssignments(dice, options, budget, requireBoth = false) {
       const score = requireBoth && (!(usedCards & areaMask) || !(usedCards & ~areaMask)) ? -Infinity : 0;
       return { score, picks: [] };
     }
-    const key = (index << 11) | (usedCards << 4) | usedTargets;
+    const key = `${index}:${usedCards}:${usedTargets}`;
     if (memo.has(key)) return memo.get(key);
     let best = search(index + 1, usedCards, usedTargets, remaining);
     for (const option of options) {
@@ -987,7 +1074,11 @@ function bestCardAssignments(dice, options, budget, requireBoth = false) {
   return search(0, 0, 0, budget);
 }
 
-function autoPlanTurn() {
+function autoPlanTurn({
+  excludedTargets = null,
+  targetDice = null,
+  renderNow = true,
+} = {}) {
   const dice = game.allies.filter(canAct).sort((a, b) => b.speed - a.speed);
   const lesson = game.tutorial ? game.round : 0;
   if (!dice.length && lesson !== 2) return false;
@@ -996,6 +1087,8 @@ function autoPlanTurn() {
   const enemyPosition = lesson === 1 ? game.units.e.position : game.enemyMove;
   const enemyBounds = areaBounds(floor, "e", enemyPosition);
   const guns = game.enemies.filter(die => die.area && canAct(die));
+  const opponents = (targetDice ?? game.enemies).filter(die =>
+    canAct(die) && !excludedTargets?.has(die.id));
   const pursuit = [];
   const areaCards = [];
   game.hand.forEach((card, index) => {
@@ -1007,11 +1100,12 @@ function autoPlanTurn() {
       areaCards.push({ card, cardBit, respite });
       return;
     }
-    game.enemies.forEach((die, targetIndex) => {
+    opponents.forEach((die, targetIndex) => {
       if (lesson === 3 && die.id !== "x") return;
       const opponent = !die.area && canAct(die) ? die.card : null;
       const guard = lesson === 3 ? card.dice.find(spec => spec.type === "guard") : null;
-      const score = expectedExchange(card, opponent) - expectedExchange(null, opponent) + respite
+      const target = die.owner?.unit ?? game.units.e;
+      const score = expectedExchange(card, opponent, target) - expectedExchange(null, opponent, target) + respite
         + (guard ? guard.min + guard.max : 0);
       if (score > 0) pursuit.push({ card, cardBit, target: die.id, targetBit: 1 << targetIndex, score });
     });
@@ -1056,12 +1150,12 @@ function autoPlanTurn() {
   game.aimingMove = false;
   aimDrag = null;
   pointer = null;
-  render();
+  if (renderNow) render();
   return true;
 }
 
 function dieName(die) {
-  return `${game.units[die.unit].name}${die.slot} · 速度 ${die.speed}`;
+  return `${(die.owner?.unit ?? game.units[die.unit]).name}${die.slot} · 速度 ${die.speed}`;
 }
 
 function dieMark(die) {
@@ -1108,6 +1202,7 @@ function restoreDraft() {
 }
 
 function selectAlly(id) {
+  activateProbeMember(game.dice[id]?.owner);
   game.aimingMove = false;
   if (game.draft && game.draft.id !== id) restoreDraft();
   if (game.selected === id && game.draft) restoreDraft();
@@ -1117,6 +1212,7 @@ function selectAlly(id) {
 }
 
 function inspectEnemy(id) {
+  activateProbeMember(game.dice[id]?.owner);
   const source = aimSource();
   if (!source) {
     game.pinnedEnemyCard = game.dice[id].card && game.pinnedEnemyCard !== id ? id : null;
@@ -1223,7 +1319,8 @@ async function throwDice(dice, duration, signal) {
 }
 
 function fighterFor(die) {
-  return ui.world.querySelector(`[data-unit="${die.unit}"]`);
+  const id = die.owner && probeParty ? probeDisplayId(die.owner) : die.unit;
+  return ui.world.querySelector(`[data-unit="${id}"]`);
 }
 
 function setPose(die, pose) {
@@ -1247,7 +1344,11 @@ function hexinBattlePose(side, pose) {
 const compactLandscape = matchMedia("(orientation: landscape) and (max-height: 500px)");
 
 function battleFloor() {
-  return officeFloor(ui.world.clientWidth, ui.world.clientHeight, compactLandscape.matches);
+  const width = ui.world.clientWidth;
+  const height = ui.world.clientHeight;
+  return game?.sceneId
+    ? battleSceneFloor(width, height, game.sceneId, compactLandscape.matches)
+    : officeFloor(width, height, compactLandscape.matches);
 }
 
 function renderGround() {
@@ -1504,6 +1605,14 @@ async function returnToWideView(signal, duration = 240) {
   return !signal.aborted;
 }
 
+async function restoreProbeOverview(signal) {
+  if (!(await returnToWideView(signal))) return false;
+  Object.assign(playerCamera, {zoom:1,x:0,y:0});
+  clearScene();
+  renderGround();
+  return true;
+}
+
 function flashImpact() {
   if (motion.matches) return;
   ui.impact.hidden = false;
@@ -1710,6 +1819,10 @@ function cardHitInfluence(card, unit, spec, detonated = false) {
 function addInfluence(die, key, amount) {
   const influences = game.units[die.unit].influences;
   amount = equipmentInfluence(die, key, amount);
+  if (nativeProbe?.stage > 1 && die.unit === "e" && amount > 0 && ["star","tome"].includes(key) && !game.probeEffects.bossCharge) {
+    game.probeEffects.bossCharge = true;
+    amount++;
+  }
   if (key === "star") amount = Math.min(amount, geminiStarCap - influences.star);
   if (key === "deepSea") amount = Math.min(amount, deepSeaCap - influences.deepSea);
   if (key === "seaPressure") amount = Math.min(amount, seaPressureCap - influences.seaPressure);
@@ -1786,6 +1899,39 @@ function showDelta(die, ...entries) {
   pause(1600, game.controller.signal).then(() => number.remove());
 }
 
+function retargetAfterUnitDeparture(unit) {
+  if (typeof probeParty === "undefined" || !probeParty) return;
+  const active = probeParty.active;
+  const ally = active.a?.unit === unit ? probeAlive(probeParty.allies)[0] : active.a;
+  const enemy = active.e?.unit === unit ? probeAlive(probeParty.enemies)[0] : active.e;
+  if (ally && enemy) probePair(ally, enemy, false);
+}
+
+function scheduleFighterDeparture(unit) {
+  if (!unit || unit.hp > 0 || unit.departed || unit.departurePending) return;
+  unit.departurePending = true;
+  unit.deathAt ??= battleTime();
+  const age = Math.max(0, battleTime() - unit.deathAt);
+  const fade = Math.min(300, Math.max(0, 3000 - age));
+  const hold = Math.max(0, 3000 - age - fade);
+  void pause(hold, game.controller.signal).then(held => {
+    if (!held || unit.hp > 0 || unit.departed) {
+      unit.departurePending = false;
+      return;
+    }
+    unit.departing = true;
+    render();
+    return pause(fade, game.controller.signal).then(faded => {
+      unit.departurePending = false;
+      unit.departing = false;
+      if (!faded || unit.hp > 0 || unit.departed) return;
+      unit.departed = true;
+      retargetAfterUnitDeparture(unit);
+      render();
+    });
+  });
+}
+
 function applyResult(result, target) {
   const { winner } = result;
   if (!winner) return { message: "平点，双方无伤", damage: 0 };
@@ -1799,14 +1945,45 @@ function applyResult(result, target) {
   const gunHit = playerHit && card?.weapon === "gun";
   const areaHit = playerHit && card?.type === "area" && !gunHit;
   const pursuitHit = playerHit && card?.type === "pursuit";
+  const effects = game.probeEffects;
+  let orbitDamage = 0, coreTriggered = false;
+  if (nativeProbe && playerHit) {
+    const previousChill = unit.influences.chill;
+    if (game.probeRelics.has("frost-ring") && effects.ring++ < 2) addInfluence(target,"chill",1);
+    if (game.probeRelics.has("frost-prism") && previousChill && !effects.prism) {
+      effects.prism = true;
+      addInfluence(target,"chill",4);
+    }
+    if (game.probeRelics.has("frozen-core") && previousChill >= 8 && !effects.core) {
+      coreTriggered = effects.core = true;
+      addInfluence(target,"chill",3);
+    }
+    if (game.probeRelics.has("triple-orbit") && effects.types.size < 3) {
+      effects.types.add(gunHit ? "gun" : areaHit ? "area" : "melee");
+      if (effects.types.size === 3) { orbitDamage = 12; game.probeOrbitNext = true; }
+    }
+  }
+  if (nativeProbe && winner.die.unit === "a" && result.contested && winner.spec.type === "guard"
+    && game.probeRelics.has("linked-charms") && effects.linked === null) effects.linked = 2;
+  if (nativeProbe && winner.die.unit === "e" && baseDamage > 0) {
+    if (actor.character === "lavender-dragon" && !winner.die.probeFrost) {
+      winner.die.probeFrost = true;
+      addInfluence(target,"chill",nativeProbe.stage);
+    }
+    if (actor.character === "deepseek" && nativeProbe.stage > 1 && card?.weapon && card.dice.length > 1 && !effects.bossCharge) {
+      effects.bossCharge = true;
+      addInfluence(winner.die,"seaPressure",1);
+    }
+  }
   if (pursuitHit && ++game.equipmentPursuitStreak === 2 && fireEquipment("tidal-gauntlet")) game.equipmentFocus++;
-  const extraHp = (pursuitHit && fireEquipment("edge-insert") ? 6 : 0) + (gunHit && fireEquipment("bore-core") ? 5 : 0);
+  const extraHp = orbitDamage + (pursuitHit && fireEquipment("edge-insert") ? 6 : 0) + (gunHit && fireEquipment("bore-core") ? 5 : 0);
   if (actor.influences.persistence && baseDamage > 0) {
     game.persistenceHits += 1;
   }
   const stacks = deepSeaDetonation(actor, unit, card, baseDamage, winner.spec);
+  const probeDamage = nativeProbe && winner.die.unit === "e" ? nativeProbe.stats.damage * (nativeProbe.boost === "assault" ? 1.15 : 1) : 1;
   const damageScale = diceDamageScale(actor, unit, boostedGun, stacks > 0)
-    * (winner.spec?.hexinRecall ? 7 : 1) * applyGeminiHit(actor, winner.die, baseDamage);
+    * (winner.spec?.hexinRecall ? 7 : 1) * applyGeminiHit(actor, winner.die, baseDamage) * probeDamage;
   const tomeHit = card?.ultimate === "tome" && baseDamage > 0;
   const normalDamage = tomeHit ? claudeUltimateDamage(baseDamage * damageScale / 20000, actor)
     : Math.floor(baseDamage * damageScale / 20000);
@@ -1823,7 +2000,9 @@ function applyResult(result, target) {
     if (game.equipmentTwinLensReady) extraPoise += 8;
   }
   game.equipmentTwinLensReady = false;
-  const dicePressure = broken ? 0 : Math.min((tomeHit ? normalDamage : result.pressure ?? 0) + extraPoise, unit.balance);
+  const probePressure = nativeProbe && winner.die.unit === "e" ? nativeProbe.stats.pressure *
+    (winner.spec?.hexinRecall ? [1,1.15,1.25][nativeProbe.stage-1] : 1) : 1;
+  const dicePressure = broken ? 0 : Math.min(Math.floor(((tomeHit ? normalDamage : result.pressure ?? 0) + extraPoise + orbitDamage)*probePressure), unit.balance);
   const offset = damage && !broken && !stacks ? Math.min(influenceDamage(unit, unit.influences.offset), unit.balance - dicePressure) : 0;
   const deepSeaPressure = Math.min(influenceDamage(unit, stacks * 2), unit.balance - dicePressure);
   const rawPressure = dicePressure + offset + deepSeaPressure;
@@ -1851,6 +2030,7 @@ function applyResult(result, target) {
     incomingChillHits.push(loss);
     remainingHp -= loss;
   }
+  if (coreTriggered) incomingChillHits.push(Math.min(absorbWithShield(unit,influenceDamage(unit,unit.influences.chill)),remainingHp));
   const incomingChill = incomingChillHits.reduce((total, hit) => total + hit, 0);
   const outgoingChill = damage ? Math.min(absorbWithShield(actor, influenceDamage(actor, triggerChill(actor))), actor.hp) : 0;
   const shieldLost = shieldBeforeHit - unit.shield;
@@ -1872,6 +2052,8 @@ function applyResult(result, target) {
   const playerHpBefore = game.units.a.hp;
   unit.hp = Math.max(0, unit.hp - hpDamage - incomingChill);
   actor.hp = Math.max(0, actor.hp - outgoingChill);
+  scheduleFighterDeparture(unit);
+  if (actor !== unit) scheduleFighterDeparture(actor);
   game.damageDealt += enemyHpBefore - game.units.e.hp;
   recordHealthChange();
   const playerDamaged = game.units.a;
@@ -2281,8 +2463,8 @@ async function playExchange(action, target, signal) {
     }
 
     const entries = [
-      l ? { die: action.die, spec: l, points: roll(l.min, l.max) + (r ? claudeClashPower(game.units[action.die.unit]) : 0) } : null,
-      r ? { die: foe, spec: r, points: roll(r.min, r.max) + (l ? claudeClashPower(game.units[foe.unit]) : 0) } : null,
+      l ? { die: action.die, spec: l, points: nativeProbeHitPoints(action.die,l) + (r ? claudeClashPower(game.units[action.die.unit]) : 0) } : null,
+      r ? { die: foe, spec: r, points: nativeProbeHitPoints(foe,r) + (l ? claudeClashPower(game.units[foe.unit]) : 0) } : null,
     ];
     const result = judgeDice(...entries);
     const ultimateHit = Boolean(result.damage && result.winner?.die.card?.ultimate === "deepsea");
@@ -2422,10 +2604,13 @@ async function playExchange(action, target, signal) {
     fighterFor(frostCaster).classList.remove("frost-salvo-channeling");
     const frostTarget = frostCaster.unit === "a" ? enemy : ally;
     const influences = game.units[frostTarget.unit].influences;
-    const lost = Math.min(20, influences.chill);
+    const lost = Math.min(nativeProbe?.stage === 3 && frostCaster.unit === "e" ? 10 : 20, influences.chill);
     influences.chill -= lost;
     refreshVitals(frostTarget);
     if (lost) record(`${gptUltimate.name} · ${game.units[frostTarget.unit].name} 寒意 −${lost}`);
+  }
+  if (nativeProbe?.stage === 3 && [action.die,action.opponent].some(die => die?.unit === "e" && die.card?.ultimate === "deepsea")) {
+    addInfluence(enemy,"seaPressure",1);
   }
   if (reserve && canAct(foe)) game.units[foe.unit].reserve.push(...right);
   setPose(ally, "idle");
@@ -2443,6 +2628,7 @@ function liveAction({ die, opponent }) {
 }
 
 async function advance() {
+  if (probeParty) return advanceProbeParty();
   if (pausedAt !== null || game.phase !== "planning" || ui.advance.disabled) return;
   prepareActionSounds();
   const signal = game.controller.signal;
@@ -2497,10 +2683,11 @@ async function advance() {
     game.phase = "finished";
     record(`${battleOutcome()}。`);
     render();
-    window.aigProgression?.settleBattle(game);
+    if (!nativeProbe) window.aigProgression?.settleBattle(game);
     showVictory();
     return;
   }
+  if (nativeProbe && !(await restoreProbeOverview(signal))) return;
   settleRoundInfluences();
   game.phase = "resolved";
   render();
@@ -2523,11 +2710,11 @@ function settlePersistence() {
   if (enemy.hp) addInfluence(game.dice.x, "deepSea", game.persistenceHits);
 }
 
-function settleRoundInfluences() {
+function settleRoundInfluences(partyRound = false) {
   if (game.equipmentCardsPlayed >= 3 && fireEquipment("tempo-timer")) game.equipmentFocus++;
-  for (const unit of Object.values(game.units)) {
+  for (const unit of new Set(Object.values(game.units))) {
     unit.shield = 0;
-    const player = unit === game.units.a;
+    const player = partyRound ? unit.mark === "A" : unit === game.units.a;
     const main = primaryInfluence(unit.character);
     const knowledgeSave = player && main === "knowledge" && unit.influences.knowledge > 0 && fireEquipment("stack-clip") ? 1 : 0;
     unit.influences.knowledge = Math.max(0, unit.influences.knowledge - 3) + knowledgeSave;
@@ -2561,15 +2748,7 @@ async function playDefeatCloseup(signal) {
     setPose(die, "hurt");
   }
   if (!(await zoomCombat(fallen, 2.59, 160, signal))) return false;
-  for (const die of fallen) {
-    animate(fighterFor(die), [{ opacity: 1 }, { opacity: 0 }], { delay: 700, duration: 300, fill: "forwards" });
-  }
   if (!(await pause(1000, signal))) return false;
-  for (const die of fallen) {
-    game.units[die.unit].departed = true;
-    fighterFor(die).classList.add("departed");
-    fighterFor(die).inert = true;
-  }
   clearScene({ keepCamera: true });
   return true;
 }
@@ -2655,12 +2834,8 @@ function applyCardInfluence(die) {
   if (die.card.respite) addInfluence(die, "respite", die.card.respite);
   const unit = game.units[die.unit];
   if (unit.character === "claude") {
-    unit.tomeCardsPlayed = (unit.tomeCardsPlayed ?? 0) + 1;
-    if (unit.tomeCardsPlayed === 3) {
-      unit.tomeCardsPlayed = 0;
-      addInfluence(die, "tome", 2);
-    }
     if (die.card.ultimate !== "tome") {
+      addInfluence(die, "tome", 1);
       if (die.unit === "a") grantClaudeUltimate();
       else if (unit.influences.tome >= claudeTomeThreshold) unit.tomeUltimateReady = true;
     }
@@ -2720,7 +2895,7 @@ async function castGeminiUltimate(die, signal) {
     if (!(await pause(motion.matches ? 80 : 420, signal))) return false;
     const dice = game.remainingDice[die.id].splice(0);
     for (const [wave, spec] of dice.entries()) {
-      if (!actor.hp || !game.units[target.unit].hp) break;
+      if (!actor.hp || (!game.units[target.unit].hp && !probeOtherTargets(die,target).length)) break;
       const points = roll(spec.min, spec.max);
       const entry = { die, spec, points };
       const label = geminiUltimate.name + " · 第 " + (wave + 1) + " 波";
@@ -2730,9 +2905,11 @@ async function castGeminiUltimate(die, signal) {
       ui.world.append(shower);
       try {
         if (!(await pause(motion.matches ? 60 : 290, signal))) return false;
-        const hit = applyResult({ winner: entry, damage: points, pressure: points + (wave === 0 ? firstWaveBonus : 0) }, target);
-        clashBeat("area-strike", label + " · " + hit.message);
-        record(label + " · " + hit.message);
+        const bonus = wave === 0 ? firstWaveBonus : 0;
+        const hit = game.units[target.unit].hp ? applyResult({ winner: entry, damage: points, pressure: points + bonus }, target) : null;
+        applyProbeAreaToOthers(entry,target,null,null,points,bonus,false);
+        clashBeat("area-strike", hit ? label + " · " + hit.message : label);
+        if (hit) record(label + " · " + hit.message);
         if (!(await pause(motion.matches ? 60 : 280, signal))) return false;
         setPose(target, "idle");
       } finally {
@@ -2769,10 +2946,10 @@ async function castArea(die, floor, signal) {
   renderGround();
   const dice = game.remainingDice[die.id].splice(0);
   for (const [index, spec] of dice.entries()) {
-    const points = roll(spec.min, spec.max);
+    const points = nativeProbeHitPoints(die,spec);
     const entry = { die, spec, points };
     const label = gun ? `${card.name} · 第 ${index + 1} 骰` : card.name;
-    const damage = areaDamage(sector, areaBounds(floor, target.unit), points);
+    const damage = game.units[target.unit].hp ? areaDamage(sector, areaBounds(floor, target.unit), points) : 0;
     const defense = gun && damage > 0 ? takeShotGuard(target) : null;
     const blocked = defense && defense.points > points;
     clashBeat("area-roll", `${label} · 掷骰中`);
@@ -2803,6 +2980,7 @@ async function castArea(die, floor, signal) {
     if (die.unit === "a") game.equipmentPursuitStreak = 0;
     const hit = !blocked && damage
       ? applyResult({ winner: entry, damage, pressure: Math.max(1, Math.floor(damage / 2)) }, target) : null;
+    applyProbeAreaToOthers(entry,target,floor,sector,points,0,gun);
     const outcome = blocked ? "防御成功" : hit?.message ?? "未命中";
     const message = defense ? `防御 ${defense.points} · ${outcome}` : outcome;
     clashBeat("area-strike", `${label} · ${points} 点 · ${message}`);
@@ -2817,7 +2995,7 @@ async function castArea(die, floor, signal) {
     if (!completed || !zoomed) return false;
     if (!gun) setPose(die, "idle");
     setPose(target, "idle");
-    if (!game.units[target.unit].hp || !game.units[die.unit].hp) break;
+    if ((!game.units[target.unit].hp && !probeOtherTargets(die,target).length) || !game.units[die.unit].hp) break;
   }
   if (gun && dice.length) setPose(die, "idle");
   clearScene({ keepCamera: true });
@@ -2828,7 +3006,7 @@ function imageUrl(path) {
   return window.aigEmbeddedImages?.[path] ?? path;
 }
 
-function createSprite(character) {
+function createSprite(character, folder) {
   const sprite = document.createElement("span");
   sprite.className = "sprite-facing";
   sprite.setAttribute("aria-hidden", "true");
@@ -2840,7 +3018,7 @@ function createSprite(character) {
     hurt: definition.hurtSprite ?? (character === "blue-swordfighter" ? "hurt-with-sword" : "hurt"),
     ...(character === "lavender-dragon" ? { thrust: "attack-thrust", "frost-salvo": "frost-salvo" } : {}),
     ...(definition.secondAttackSprite ? { slash: definition.secondAttackSprite } : {}),
-    guard: "guard",
+    guard: definition.spriteFolder ? "clash" : "guard",
     shoot: characters[character].shoot,
   };
   if (character === "blue-swordfighter") {
@@ -2864,27 +3042,36 @@ function createSprite(character) {
     image.alt = "";
     image.decoding = "async";
     image.fetchPriority = pose === "idle" ? "high" : "low";
-    image.src = imageUrl(`sprites/${character}/${file}.png`);
+    image.src = imageUrl(`${folder}/${file}.png`);
     sprite.append(image);
   }
   return sprite;
 }
 
 const characterSprites = new Map();
-function characterSprite(character) {
-  if (!characterSprites.has(character)) characterSprites.set(character,createSprite(character));
-  return characterSprites.get(character);
+function characterSprite(character, player = false) {
+  const adultFolder = "offline-assets/gemini";
+  const progression = window.aigProgression;
+  const useAdultFrames = !publicBuild && player && character === "gemini" && settings.ageRating === "18"
+    && window.aigEmbeddedImages?.[`${adultFolder}/idle.png`]
+    && progression?.hasAdultRating() && progression.loadoutAura(character);
+  const folder = characters[character].spriteFolder ?? (useAdultFrames ? adultFolder : `sprites/${character}`);
+  if (!characterSprites.has(folder)) characterSprites.set(folder, createSprite(character, folder));
+  return characterSprites.get(folder).cloneNode(true);
 }
 
-function renderUnit(id, dice) {
+function renderUnit(id, dice, member) {
   const unit = game.units[id];
-  const enemy = id === "e";
+  const enemy = member ? member.side === "e" : id === "e";
   const div = document.createElement("div");
   div.className = unit.hp ? "fighter" : "fighter dead";
+  div.classList.toggle("departing", Boolean(unit.departing));
   div.classList.toggle("departed", Boolean(unit.departed));
   div.inert = Boolean(unit.departed);
   div.dataset.unit = id;
   div.dataset.character = unit.character;
+  div.dataset.side = enemy ? "e" : "a";
+  if (member) div.dataset.member = member.id;
   const aura = !enemy && window.aigProgression?.loadoutAura(unit.character);
   if (aura) div.style.setProperty("--loadout-aura", aura);
   div.dataset.pose = hexinBattlePose(id, unit.hp ? "idle" : "hurt");
@@ -2895,7 +3082,9 @@ function renderUnit(id, dice) {
     || (game.phase === "planning" && !game.aimingMove && !areaDraft());
   const token = `<button class="avatar sprite-avatar" type="button" data-profile-unit="${id}" data-fighter-label="${battleText(unit.name)}"
     aria-label="${unit.name} · 查看角色详情" aria-haspopup="dialog" aria-controls="fighter-profile"${profileAvailable ? "" : " disabled"}><strong class="stagger-label" hidden aria-hidden="true">无措</strong></button>`;
-  const attention = enemy ? game.enemyAttention : game.phase === "planning" ? attentionLeft() : game.attention;
+  const inactive = member && id !== member.side;
+  const attention = inactive ? Math.max(0,member.attention-(enemy || game.phase !== "planning" ? 0 : dice.reduce((sum,die) => sum+(die.card?.cost ?? 0),0)))
+    : enemy ? game.enemyAttention : game.phase === "planning" ? attentionLeft() : game.attention;
   div.innerHTML = `<div class="fighter-controls">
       <div class="attention" role="meter" aria-label="注意力" aria-valuemin="0" aria-valuemax="${attentionCap}"
         aria-valuenow="${attention}" title="注意力 ${attention}/${attentionCap}"
@@ -2940,8 +3129,14 @@ function renderUnit(id, dice) {
     });
   });
   const avatar = div.querySelector(".avatar");
-  avatar.append(characterSprite(unit.character));
-  avatar.addEventListener("click", () => openProfile(id));
+  avatar.append(characterSprite(unit.character, !enemy));
+  avatar.addEventListener("click", () => {
+    if (inactive) {
+      activateProbeMember(member);
+      render();
+    }
+    openProfile(member?.side ?? id);
+  });
   for (const die of dice) {
     const active = game.dice[game.selected];
     const button = document.createElement("button");
@@ -2956,7 +3151,7 @@ function renderUnit(id, dice) {
     if (enemy) {
       button.dataset.cardPinned = game.phase === "planning" && game.pinnedEnemyCard === die.id;
       button.setAttribute("aria-pressed", active?.target === die.id);
-      button.dataset.targeted = game.allies.some(move => move.target === die.id);
+      button.dataset.targeted = allProbeDice("a").some(move => move.target === die.id);
       button.addEventListener("pointerenter", event => {
         if (event.pointerType !== "touch") peekEnemy(die.id);
       });
@@ -2973,7 +3168,8 @@ function renderUnit(id, dice) {
     }
     const card = die.card ? `，${die.card.name}，${die.card.dice.map(spec =>
       `${dieTypes[spec.type].label} ${spec.min}–${spec.max}`).join("，")}` : "";
-    const target = die.target ? `，目标 ${enemy ? game.units[game.dice[die.target].unit].name : dieName(game.dice[die.target])}` : "";
+    const targetDie = game.dice[die.target];
+    const target = targetDie ? `，目标 ${enemy ? (targetDie.owner?.unit ?? game.units[targetDie.unit]).name : dieName(targetDie)}` : "";
     const speed = enemy && !die.card ? "—" : game.phase === "speed-roll" ? "·" : die.speed;
     const gun = enemy && die.card?.weapon === "gun";
     button.innerHTML = `<span class="die-value">${speed}</span>${gun ? '<span class="die-gun-mark" aria-hidden="true"></span>' : ""}${die.card?.ultimate ? '<span class="die-ultimate-mark" aria-hidden="true">✦</span>' : ""}`;
@@ -2997,17 +3193,19 @@ function renderUnit(id, dice) {
     move.disabled = game.phase !== "planning" || !unit.hp;
     if (game.tutorial && game.round === 3) move.disabled = true;
     move.setAttribute("aria-label", "移动骰");
-    move.title = game.moveTarget ? "更改移动目的地" : "选择回合结束后的移动目的地";
-    move.setAttribute("aria-pressed", game.aimingMove);
-    move.dataset.planned = Boolean(game.moveTarget);
+    const destination = inactive ? member.move : game.moveTarget;
+    move.title = destination ? "更改移动目的地" : "选择回合结束后的移动目的地";
+    move.setAttribute("aria-pressed", !inactive && game.aimingMove);
+    move.dataset.planned = Boolean(destination);
     move.innerHTML = `<span class="move-arrows" aria-hidden="true">${opposedArrows}</span>`;
     move.addEventListener("click", () => {
+      activateProbeMember(member);
       if (game.draft) restoreDraft();
       game.selected = null;
       game.peek = null;
       game.aimingMove = !game.aimingMove;
       render();
-      ui.allies.querySelector(".move-die").focus({ preventScroll: true });
+      fighterFor({unit:"a"}).querySelector(".move-die").focus({ preventScroll: true });
     });
     div.querySelector(".dice").append(move);
   } else {
@@ -3071,10 +3269,15 @@ function selectProfileTab(selected) {
   }
 }
 
-const adultPortraits = {};
+const adultPortraits = {
+  gemini: "portraits/gemini-18.png",
+
+  claude: "portraits/claude-18.png",
+};
 
 function adultDisplayPortrait(character) {
-  return settings.ageRating === "18" && Object.hasOwn(adultPortraits, character) ? adultPortraits[character] : null;
+  return !publicBuild && settings.ageRating === "18" && Object.hasOwn(adultPortraits, character)
+    ? adultPortraits[character] : null;
 }
 
 function canUseAdultPortrait(character) {
@@ -3091,7 +3294,7 @@ function activeAdultPortrait(character) {
 function openProfile(unitId) {
   const unit = game.units[unitId];
   const portrait = activeAdultPortrait(unit.character) ?? characters[unit.character].portrait ?? `sprites/${unit.character}/idle.png`;
-  const cards = unitId === "e" ? game.enemyCatalog : characterDecks[unit.character];
+  const cards = unitId === "e" ? game.enemyCatalog : nativeProbe ? probeParty?.active.a.catalog ?? probePlayerDeck(unit.character) : characterDecks[unit.character];
   const ultimate = (ultimateCards[unit.character] ?? []).map(card =>
     penalizeCard(card, unitId === "a" ? unit.influences.dicePenalty : 0));
   const groups = { pursuit: [], area: [], gun: [], ultimate };
@@ -3291,7 +3494,7 @@ function lockArea(point, aim, floor) {
   const order = corner && distanceToPath(floor, route.start, corner, point) > 1e-6
     ? floorDistance(floor, route.start, corner) + floorDistance(floor, corner, point)
     : floorDistance(floor, route.start, point);
-  die.area = { point, aim, order };
+  die.area = { point, aim, order, probeTarget:probeParty?.active.e };
   game.draft = null;
   game.selected = null;
   return true;
@@ -3499,13 +3702,14 @@ function paintLinks() {
   }
   const source = aimSource();
   const projection = source && game.peek && !targetOwner(game.peek, source) ? game.peek : null;
-  const actions = makePlan(projection);
+  const actions = probeParty ? probePlans(projection) : makePlan(projection);
   const styles = { enemy: "#ffa39d", ally: "#83e2c9", clash: "#fbcb7f" };
 
   function arrow(id, targetId, kind, index, label, projected) {
-    const bounds = key => ui.arena.querySelector(`[data-die="${key}"]`).getBoundingClientRect();
+    const bounds = key => ui.arena.querySelector(`[data-die="${key}"]`)?.getBoundingClientRect();
     const from = bounds(id);
     const to = bounds(targetId);
+    if (!from || !to) return;
     const direction = from.left < to.left ? 1 : -1;
     const startX = from.left + from.width / 2 - box.left;
     const endX = to.left + to.width / 2 - box.left;
@@ -3637,23 +3841,37 @@ function render() {
   const previousControls = ui.allies.querySelector(".fighter-controls");
   const previousControlsTransform = previousControls?.getAnimations().length
     ? getComputedStyle(previousControls).transform : previousControls?.style.transform;
-  const enemy = renderUnit("e", game.enemies);
-  const ally = renderUnit("a", game.allies);
-  for (const [container, fighter] of [[ui.enemy, enemy], [ui.allies, ally]]) {
-    fighter.append(...container.querySelectorAll(".damage-number, .influence-popup"));
+  if (probeParty) {
+    for (const [container,members] of [[ui.allies,probeParty.allies],[ui.enemy,probeParty.enemies]]) {
+      const old = new Map([...container.children].map(fighter => [fighter.dataset.member,fighter]));
+      container.replaceChildren(...members.map(member => {
+        const id = probeDisplayId(member);
+        const fighter = renderUnit(id,member.dice,member);
+        const previous = old.get(member.id);
+        if (previous) fighter.append(...previous.querySelectorAll(".damage-number, .influence-popup"));
+        return fighter;
+      }));
+      for (const member of members) refreshVitals({unit:probeDisplayId(member)});
+    }
+  } else {
+    const enemy = renderUnit("e", game.enemies);
+    const ally = renderUnit("a", game.allies);
+    for (const [container, fighter] of [[ui.enemy, enemy], [ui.allies, ally]]) {
+      fighter.append(...container.querySelectorAll(".damage-number, .influence-popup"));
+    }
+    ui.enemy.replaceChildren(enemy);
+    if (previousControlsTransform) ally.querySelector(".fighter-controls").style.transform = previousControlsTransform;
+    ui.allies.replaceChildren(ally);
+    refreshVitals(game.dice.a);
+    refreshVitals(game.dice.x);
   }
-  ui.enemy.replaceChildren(enemy);
-  if (previousControlsTransform) ally.querySelector(".fighter-controls").style.transform = previousControlsTransform;
-  ui.allies.replaceChildren(ally);
-  refreshVitals(game.dice.a);
-  refreshVitals(game.dice.x);
   renderHand();
   ui.result.hidden = game.phase !== "finished";
   ui["result-title"].textContent = battleOutcome();
   for (const id of ["allies", "enemy", "hand-panel", "result"]) battleLabels(ui[id]);
 
   const planning = game.phase === "planning";
-  const incomplete = planning && game.allies.some(move => move.card && !move.target && !move.area);
+  const incomplete = planning && allProbeDice("a").some(move => move.card && !move.target && !move.area);
   ui.advance.hidden = !planning;
   ui["auto-plan"].hidden = !planning;
   ui.advance.disabled = incomplete || game.aimingMove || !planning
@@ -3669,6 +3887,7 @@ function render() {
   renderGround();
   paintLinks();
   paintAim();
+  renderProbeRoster();
 }
 
 let clockTouch = null;
@@ -3694,8 +3913,11 @@ ui["battle-pause"].addEventListener("click", event => {
 });
 function requestAutoPlan() {
   if (game?.phase !== "planning" || !ui.menu.hidden || ui.history.open || profile.open || victory.open) return;
-  if (autoPlanTurn()) {
-    ui.clash.textContent = settings.language === "en" ? "Cards planned. Press Space to resolve." : "已自动排牌。按空格结算。";
+  const planned = probeParty ? autoPlanProbeParty() : autoPlanTurn();
+  if (planned) {
+    ui.clash.textContent = settings.language === "en"
+      ? (probeParty ? "Party cards planned. Press Space to resolve." : "Cards planned. Press Space to resolve.")
+      : (probeParty ? "已为全队自动排牌。按空格结算。" : "已自动排牌。按空格结算。");
   }
 }
 ui["auto-plan"].addEventListener("click", requestAutoPlan);
@@ -3779,6 +4001,10 @@ ui.arena.addEventListener("pointerdown", event => {
   }
   const moving = Boolean(game.aimingMove || event.target.closest("#allies .move-die:not(:disabled)"));
   if (moving && event.target.closest("button:not(.move-die)")) return;
+  if (moving && probeParty && event.target.closest(".move-die")) {
+    const memberId = event.target.closest(".fighter")?.dataset.member;
+    activateProbeMember(probeParty.allies.find(member => member.id === memberId));
+  }
   if (!moving && event.pointerType !== "touch") return;
   const source = moving ? null : aimSource();
   const area = moving ? null : areaDraft();
@@ -4060,6 +4286,14 @@ const galleryZoomIn = document.getElementById("gallery-zoom-in");
 const galleryZoomValue = document.getElementById("gallery-zoom-value");
 let galleryZoom = 1;
 const difficultyScreen = document.getElementById("difficulty-screen");
+const modeScreen = document.getElementById("play-mode-screen");
+const expeditionMode = document.getElementById("expedition-mode");
+const expeditionFrame = expeditionMode.querySelector("iframe");
+const expeditionToolbar = document.getElementById("expedition-toolbar");
+const expeditionPause = document.getElementById("expedition-pause");
+const expeditionCheckpointKey = "aig-probe-checkpoint-v1";
+let expeditionScreen = null;
+let expeditionLatestState = null;
 const opponentScreen = document.getElementById("opponent-screen");
 const opponentList = opponentScreen.querySelector(".opponent-list");
 let previewOpponent;
@@ -4117,7 +4351,7 @@ function applySettings() {
   const title = english ? "AIG Battle Test Demo" : "AIG战斗测试DEMO";
   document.title = `${title} · ${document.getElementById("game-version").textContent}`;
   language.value = settings.language;
-  const adultUnlocked = window.aigProgression?.hasAdultRating();
+  const adultUnlocked = !publicBuild && window.aigProgression?.hasAdultRating();
   if (adultUnlocked) ageRating.add(adultRatingOption);
   else adultRatingOption.remove();
   settings.ageRating = adultUnlocked && window.aigProgression.usesAdultRating() ? "18" : standardAgeRating;
@@ -4152,7 +4386,11 @@ function applySettings() {
 let startRequest = 0;
 
 function recordHealthChange() {
-  const sample = { round: game.round, a: game.units.a.hp, e: game.units.e.hp };
+  const hp = side => {
+    if (!probeParty) return game.units[side].hp;
+    return probeParty[side === "a" ? "allies" : "enemies"].reduce((sum,member) => sum+member.unit.hp,0);
+  };
+  const sample = { round: game.round, a: hp("a"), e: hp("e") };
   const previous = game.healthHistory.at(-1);
   if (!previous || previous.a !== sample.a || previous.e !== sample.e) game.healthHistory.push(sample);
 }
@@ -4177,7 +4415,7 @@ function drawVictoryCharts() {
     const ctx = canvas.getContext("2d");
     ctx.scale(ratio, ratio);
     const left = 49, right = width - 12, top = 12, bottom = height - 24;
-    const max = unit.maxHp;
+    const max = probeParty ? Math.max(first,probeParty[side === "a" ? "allies" : "enemies"].reduce((total,member) => total+member.unit.maxHp,0)) : unit.maxHp;
     ctx.font = "11px system-ui";
     ctx.fillStyle = "#b8bdc8";
     ctx.strokeStyle = "#c6cce52b";
@@ -4232,6 +4470,10 @@ document.getElementById("victory-replay").addEventListener("click", () => {
 });
 document.getElementById("victory-menu").addEventListener("click", () => {
   victory.close();
+  if (nativeProbe) {
+    sendNativeProbeResult(game.units.a.hp > 0 && game.units.e.hp === 0);
+    return;
+  }
   showFront();
   startButton.focus();
 });
@@ -4252,6 +4494,8 @@ function showFront(panel = "menu") {
   galleryScreen.hidden = panel !== "gallery";
   charactersScreen.hidden = panel !== "characters";
   difficultyScreen.hidden = panel !== "difficulty";
+  modeScreen.hidden = panel !== "mode";
+  expeditionMode.hidden = panel !== "expedition";
   opponentScreen.hidden = panel !== "opponent";
   settingsPanel.hidden = panel !== "settings";
   exitScreen.hidden = panel !== "exit";
@@ -4544,8 +4788,8 @@ document.getElementById("gallery-zoom-reset").addEventListener("click", () => se
 async function startGame(tutorial) {
   const request = ++startRequest;
   prepareActionSounds();
-  const opponent = battleOpponent(settings.character,tutorial);
-  const fighters = [settings.character,opponent].map(characterSprite);
+  const opponent = nativeProbe?.enemy ?? battleOpponent(settings.character,tutorial);
+  const fighters = [characterSprite(nativeProbe?.player.character ?? settings.character, true), characterSprite(opponent)];
   await Promise.allSettled(fighters.map(sprite=>sprite.querySelector('[data-frame="idle"]').decode()));
   if (request !== startRequest || front.hidden) return;
   front.hidden = true;
@@ -4578,10 +4822,122 @@ function openOpponentSelection() {
   opponentList.querySelector('[aria-pressed="true"]').focus();
 }
 
-startButton.addEventListener("click", openOpponentSelection);
-document.getElementById("opponent-back").addEventListener("click", () => {
+startButton.addEventListener("click", () => {
+  showFront("mode");
+  document.getElementById("mode-sparring").focus();
+});
+document.getElementById("mode-back").addEventListener("click", () => {
   showFront();
   startButton.focus();
+});
+document.getElementById("mode-sparring").addEventListener("click",openOpponentSelection);
+function probeCheckpoint() {
+  try { return JSON.parse(localStorage.getItem(expeditionCheckpointKey)); }
+  catch { return null; }
+}
+function saveProbeCheckpoint(state) {
+  try {
+    if (state) localStorage.setItem(expeditionCheckpointKey,JSON.stringify(state));
+    else localStorage.removeItem(expeditionCheckpointKey);
+  } catch {}
+}
+function pauseExpedition(paused) {
+  expeditionFrame.contentWindow?.postMessage({type:"expedition-pause-state",paused},"*");
+}
+function showExpeditionMap(data) {
+  expeditionScreen = "run";
+  expeditionToolbar.hidden = false;
+  expeditionLatestState = data.checkpoint ?? null;
+  const launch = {...data,saveSlot:window.aigProgression.activeSaveSlot()};
+  window.aigOpenExpedition(expeditionFrame,"expedition-map-preview.html",new URLSearchParams({run:JSON.stringify(launch)}));
+}
+function settleExpeditionAfterglow(state) {
+  if (!state?.run) return 0;
+  const {id,passed,cleared,saveSlot} = state.run;
+  return window.aigProgression.settleProbeRun(id,passed ?? (cleared ?? 0)*4,saveSlot);
+}
+function leaveExpedition(terminate) {
+  const showReward = terminate || expeditionScreen === "finished";
+  if (terminate) {
+    try { settleExpeditionAfterglow(expeditionLatestState); }
+    catch (error) { alert(error.message); return; }
+    expeditionScreen = null;
+    expeditionLatestState = null;
+    expeditionToolbar.hidden = true;
+    expeditionFrame.removeAttribute("srcdoc");
+    expeditionFrame.removeAttribute("src");
+    saveProbeCheckpoint(null);
+  } else pauseExpedition(true);
+  expeditionPause.close();
+  showFront("mode");
+  document.getElementById("mode-expedition").focus();
+  if (showReward) window.aigProgression.showBattleReward();
+}
+function finishExpeditionResult() {
+  expeditionScreen = null;
+  expeditionLatestState = null;
+  expeditionToolbar.hidden = true;
+  expeditionFrame.removeAttribute("srcdoc");
+  expeditionFrame.removeAttribute("src");
+  saveProbeCheckpoint(null);
+  expeditionPause.close();
+  showFront("mode");
+  document.getElementById("mode-expedition").focus();
+}
+function terminateExpedition() {
+  if (expeditionScreen !== "run") return;
+  expeditionPause.close();
+  expeditionFrame.contentWindow?.postMessage({type:"expedition-terminate"},"*");
+}
+document.getElementById("mode-expedition").addEventListener("click",() => {
+  showFront("expedition");
+  if (expeditionScreen === "run") {
+    pauseExpedition(false);
+    document.getElementById("expedition-menu").focus();
+  } else {
+    const checkpoint = probeCheckpoint();
+    if (checkpoint) showExpeditionMap({checkpoint});
+    else {
+      expeditionScreen = "setup";
+      expeditionToolbar.hidden = true;
+      window.aigOpenExpedition(expeditionFrame,"expedition-start.html");
+    }
+  }
+});
+document.getElementById("expedition-menu").addEventListener("click",() => {
+  pauseExpedition(true);
+  expeditionPause.showModal();
+});
+document.getElementById("expedition-continue").addEventListener("click",() => expeditionPause.close());
+expeditionPause.addEventListener("close",() => {
+  if (!expeditionMode.hidden && expeditionScreen === "run") pauseExpedition(false);
+});
+document.getElementById("expedition-leave").addEventListener("click",() => leaveExpedition(false));
+document.getElementById("expedition-exit").addEventListener("click",terminateExpedition);
+window.addEventListener("message",event => {
+  if (event.source !== expeditionFrame.contentWindow || event.data?.type !== "expedition-step") return;
+  const {step,action,character,relic,state} = event.data;
+  if (expeditionScreen === "setup" && step === "start") showExpeditionMap({character,relic});
+  else if (expeditionScreen === "setup" && step === "cancel-start") leaveExpedition(true);
+  else if (expeditionScreen === "run" && step === "checkpoint") {
+    expeditionLatestState = state;
+    saveProbeCheckpoint(state);
+  }
+  else if (expeditionScreen === "run" && step === "finished") {
+    expeditionLatestState = state;
+    saveProbeCheckpoint(state);
+    expeditionScreen = "finished";
+    try {
+      const amount = settleExpeditionAfterglow(state);
+      saveProbeCheckpoint(null);
+      expeditionFrame.contentWindow?.postMessage({type:"expedition-afterglow-result",id:state.run.id,amount},"*");
+    } catch (error) { alert(error.message); }
+  }
+  else if (expeditionScreen === "finished" && step === "result" && action === "leave") finishExpeditionResult();
+});
+document.getElementById("opponent-back").addEventListener("click", () => {
+  showFront("mode");
+  document.getElementById("mode-sparring").focus();
 });
 document.getElementById("opponent-confirm").addEventListener("click", () => {
   settings.opponent = previewOpponent;
@@ -4610,6 +4966,10 @@ document.getElementById("exit-game").addEventListener("click", () => {
 document.getElementById("exit-back").addEventListener("click", () => showFront());
 document.getElementById("return-title").addEventListener("click", () => {
   setMenu(false);
+  if (nativeProbe) {
+    sendNativeProbeResult(false);
+    return;
+  }
   showFront();
 });
 function saveSettings() {
@@ -4636,6 +4996,12 @@ const consoleOutput = document.getElementById("console-output");
 document.getElementById("console-open").addEventListener("click", () => gameConsole.showModal());
 const consoleCommands = new Map([
   ["HELP", english => english ? "HELP · STATUS · AGE13 · AGE16" : "HELP 查看口令 · STATUS 查看状态 · AGE13 隐藏角色图 · AGE16 显示角色图"],
+  ["18+", english => {
+    if (publicBuild) return english ? "Unknown code. Type HELP for available codes." : "未知口令。输入 HELP 查看可用口令。";
+    window.aigProgression.unlockAdultRating();
+    applySettings();
+    return english ? "18+ unlocked for this save. Select it in Settings." : "当前存档已解锁 18+，可在设置中选择。";
+  }],
   ["RALSTON", english => {
     try {
       window.aigProgression.addConsoleAfterglow(99999);
@@ -4774,7 +5140,7 @@ function playButtonSound(sound) {
 document.addEventListener("click", event => {
   const button = event.target.closest("button:enabled");
   if (!button) return;
-  if (!button.closest("#front-screen, #game-console, #gallery-viewer, #victory, #menu-art-dialog, #fullscreen-help")
+  if (!button.closest("#front-screen, #game-console, #gallery-viewer, #victory, #menu-art-dialog, #fullscreen-help, #expedition-pause")
     && !(ui.arena.hidden && button.closest("#influence-help-dialog, #progression-reward"))) return;
   if (button.matches('[data-progress-open="recruit"]')) prepareRecruitButtonSound();
   playButtonSound(menuButtonSound);
@@ -4790,3 +5156,25 @@ new ResizeObserver(() => {
   const height = ui["hand-panel"].offsetHeight;
   ui.arena.style.setProperty("--round-hand-offset", `${height ? height + 6 : 0}px`);
 }).observe(ui["hand-panel"]);
+
+if (nativeProbe) {
+  registerProbeTroops(nativeProbe);
+  document.getElementById("reset").hidden = true;
+  let priorPause = false;
+  window.addEventListener("message",event => {
+    if (event.source !== parent || event.data?.type !== "expedition-pause-state") return;
+    const paused = Boolean(event.data.paused);
+    if (paused === nativeProbeSuspended) return;
+    if (paused) priorPause = pausedAt !== null;
+    nativeProbeSuspended = paused;
+    setBattlePaused(paused || priorPause);
+  });
+  victory.addEventListener("cancel",event => {
+    event.preventDefault();
+    document.getElementById("victory-menu").focus();
+  });
+  document.getElementById("victory-replay").hidden = true;
+  document.getElementById("victory-menu").textContent = "继续构建";
+  document.getElementById("return-title").textContent = "退出战斗";
+  void startGame(false);
+}
