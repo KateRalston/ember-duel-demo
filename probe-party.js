@@ -97,6 +97,240 @@ function probePair(ally,enemy,repaint = true) {
   if (repaint) render();
 }
 
+function probeRelic(id) {
+  return game.probeRelics.has(id);
+}
+
+function probeRelicCount(key) {
+  const counts = game.probeEffects.counts;
+  return counts[key] = (counts[key] ?? 0) + 1;
+}
+
+function probeRelicType(card) {
+  if (!card?.dice.some(spec => spec.type === "strike")) return null;
+  return card.weapon === "gun" ? "gun" : card.type === "area" ? "area" : "melee";
+}
+
+function probeRelicDamage(target, hp, balance) {
+  const unit = game.units[target.unit];
+  if (!unit.hp) return;
+  unit.hp = Math.max(0,unit.hp - absorbWithShield(unit,hp));
+  if (!unit.hp && unit.probeIceThreshold) game.probeIceKill = true;
+  unit.balance = Math.max(0,unit.balance-balance);
+  if (!unit.balance && balance && !staggered(unit)) {
+    unit.staggerThrough = game.round+1;
+    unit.reserve = [];
+  }
+  scheduleFighterDeparture(unit);
+  refreshVitals(target);
+  recordHealthChange();
+}
+
+function probeRelicPoints(die, spec, contested) {
+  if (!probeParty) return 0;
+  const effects = game.probeEffects;
+  if (spec.type === "strike" && die.unit === "e" && game.units.e.probeFrozen) {
+    game.units.e.probeFrozen = false;
+    return -4;
+  }
+  if (die.unit !== "a") return 0;
+  if (spec.type === "guard")
+    return contested && probeRelic("guard-plate") && probeRelicCount("guardRoll") <= 2 ? 1 : 0;
+  if (spec.type !== "strike") return 0;
+  const type = probeRelicType(die.card);
+  const first = !effects.rolled.has(die.id);
+  effects.rolled.add(die.id);
+  let extra = nativeProbe.relicPower ?? 0;
+  if (first && type === "area" && probeRelicCount("areaRoll") === 1 && probeRelic("copper-ruler")) extra += 2;
+  if (first && effects.power.has(die.id)) extra += 2;
+  return extra;
+}
+
+function probeRelicGuard(target) {
+  const count = probeRelicCount("guardWin");
+  const unit = game.units.a;
+  if (count === 1 && probeRelic("buffer-spring"))
+    unit.balance = Math.min(unit.maxBalance,unit.balance+5);
+  if (count <= 2 && probeRelic("recoil-rivet")) probeRelicDamage(target,0,5);
+  if (count === 2 && probeRelic("counter-pendulum")) game.probeEffects.counter = true;
+  game.probeGuardTotal = (game.probeGuardTotal ?? 0)+1;
+  if (probeRelic("guard-contract") && game.probeGuardTotal % 3 === 0) {
+    for (const member of probeAlive(probeParty.allies)) {
+      member.unit.focusBonus += 2;
+      member.unit.probeBalanceNext = (member.unit.probeBalanceNext ?? 0)+8;
+    }
+  }
+}
+
+function probeRelicHit(die, target, damage, broke) {
+  const effects = game.probeEffects;
+  const type = probeRelicType(die.card);
+  if (!type) return;
+  const unit = game.units[target.unit];
+  let hp = 0, balance = 0;
+  if (effects.counter) {
+    effects.counter = false;
+    hp += 6;
+    balance += damage;
+  }
+  if (die.card.cost === 0 && probeRelic("coin-box") && probeRelicCount("zeroHit") === 1)
+    effects.cheapHeavy = true;
+  if (type === "gun") {
+    if (probeRelic("shell-pendant") && probeRelicCount("gunHit") <= 2) balance += 3;
+    if (!effects.ratchetTriggered && probeRelic("ratchet-magazine")) {
+      effects.ratchetTriggered = true;
+      game.probeRatchetUntil = game.round+1;
+    }
+    if (broke && !game.probeEmberBreak && probeRelic("ember-belt")) {
+      game.probeEmberBreak = true;
+      game.probeEmberReady = true;
+    }
+    if (effects.gunCards.get(die.id) === 2) {
+      if (effects.gunTargets.has(unit) && probeRelic("polarizing-rangefinder") && probeRelicCount("polarized") === 1) {
+        hp += 6;
+        balance += 6;
+      }
+      if (!effects.receiver && probeRelic("double-receiver")) {
+        effects.receiver = true;
+        hp += Math.floor(damage/2);
+        balance += Math.floor(damage/2);
+      }
+    }
+    effects.gunTargets.add(unit);
+  }
+  if (type === "area") {
+    const targets = effects.areaHits.get(die.id) ?? new Map();
+    const hit = targets.get(unit) ?? {target,damage:0};
+    hit.damage += damage;
+    targets.set(unit,hit);
+    effects.areaHits.set(die.id,targets);
+  }
+  if (!effects.hitCards.has(die.id)) {
+    effects.hitCards.add(die.id);
+    const older = effects.sequence.at(-2), previous = effects.sequence.at(-1);
+    effects.sequence.push(type);
+    if (previous && previous !== type) {
+      const switches = probeRelicCount("switch");
+      if (switches <= 2 && probeRelic("two-tone-tab")) balance += 3;
+      if (switches === 1) {
+        if (probeRelic("reversible-badge")) game.attention = Math.min(attentionCap,game.attention+1);
+        if (probeRelic("dual-rail-prism")) effects.thirdType = ["gun","area","melee"].find(kind => kind !== previous && kind !== type);
+      }
+      if (switches === 2 && probeRelic("rotation-box")) game.probeRotationNext = true;
+    }
+    if (older === type && previous !== type && probeRelic("reverse-counter") && probeRelicCount("reverse") === 1) {
+      hp += 6;
+      balance += 6;
+    }
+  }
+  if (hp || balance) probeRelicDamage(target,hp,balance);
+}
+
+function probeRelicFinishArea(die) {
+  const effects = game.probeEffects;
+  const hits = effects.areaHits.get(die.id);
+  if (!hits?.size) return;
+  effects.areaHits.delete(die.id);
+  const count = probeRelicCount("areaHit");
+  const firstSize = probeRelicCount(hits.size > 1 ? "wideHit" : "focusedHit") === 1;
+  for (const [unit,{target,damage}] of hits) {
+    let hp = 0, balance = 0;
+    if (count === 1 && probeRelic("echo-foil")) balance += 3;
+    if (count === 1 && probeRelic("double-echo")) hp += Math.floor(damage/2);
+    if (firstSize && probeRelic(hits.size > 1 ? "acoustic-disc" : "focus-ring")) { hp += 5; balance += 5; }
+    if (count === 2 && probeRelic("seismic-pendant") && effects.areaTargets.has(unit)) balance += 12;
+    if (hp || balance) {
+      const foe = probeParty.enemies.find(member => member.unit === unit);
+      probePair(die.owner,foe,false);
+      probeRelicDamage(target,hp,balance);
+    }
+    effects.areaTargets.add(unit);
+  }
+  if (count === 2 && probeRelic("seismic-pendant")) game.probeAreaNext = true;
+}
+
+function probeRelicPrices(replacementDie, replacementCard) {
+  const effects = game.probeEffects;
+  const prices = new Map(), power = new Set(), prepaid = new Map();
+  let rotation = effects.rotation, pulse = effects.pulse, areaDiscount = effects.areaDiscount;
+  let orbit = effects.discount, ember = probeRelic("ember-belt") && (!game.probeShot || game.probeEmberReady);
+  let capacitor = probeRelic("spare-capacitor"), engine = probeRelic("idle-engine");
+  let ratchet = game.probeRatchetUntil >= game.round;
+  let cards = 0, openingCost = 0;
+  const speed = die => Math.max(die.speed,probeParty.dice[die.target]?.speed ?? 0);
+  const dice = allProbeDice("a").filter(die => die.owner.unit.hp && !staggered(die.owner.unit))
+    .sort((a,b) => speed(b)-speed(a));
+  for (const die of dice) {
+    const card = die === replacementDie ? replacementCard : die.card;
+    if (!card) continue;
+    const type = probeRelicType(card);
+    let cost = card.cost;
+    if (type === "gun" && ember) {
+      cost = 0;
+      if (game.probeEmberReady) prepaid.set(die.id,"ember");
+      ember = false;
+    }
+    if (type === "gun" && ratchet) {
+      cost = Math.max(0,cost-2);
+      prepaid.set(die.id,prepaid.has(die.id) ? "both" : "ratchet");
+      ratchet = false;
+    }
+    if (cost && type && rotation) { cost = 0; rotation = false; power.add(die.id); }
+    if (cost && type && orbit) { cost--; orbit = false; }
+    if (cost > 0 && pulse) { cost = Math.max(0,cost-2); pulse--; }
+    if (cost > 0 && type === "area" && areaDiscount) { cost--; areaDiscount = false; }
+    if (card.cost === 1 && capacitor) { cost = 0; capacitor = false; }
+    if (cards >= 2 && openingCost <= 2 && card.cost >= 2 && engine) {
+      cost = 0; engine = false; power.add(die.id);
+    }
+    if (cards++ < 2) openingCost += card.cost;
+    prices.set(die.id,Math.max(0,cost));
+  }
+  return {prices,power,prepaid};
+}
+
+function probeRelicAttention() {
+  const {prices} = probeRelicPrices();
+  return game.attention-game.allies.reduce((spent,die) => spent+(prices.get(die.id) ?? 0),0);
+}
+
+function probeRelicCanAfford(die, card) {
+  const {prices} = probeRelicPrices(die,card);
+  return probeAlive(probeParty.allies).every(member => {
+    const funds = member === probeParty.active.a ? game.attention : member.attention;
+    return member.dice.reduce((total,item) => total+(prices.get(item.id) ?? 0),0) <= funds;
+  });
+}
+
+function probeRelicPlay(die) {
+  const effects = game.probeEffects, card = die.card;
+  if (die.unit !== "a" || !card || effects.played.has(die.id)) return;
+  effects.played.add(die.id);
+  const type = probeRelicType(card);
+  let refund = 0;
+  if (type === "gun") {
+    const prepaid = effects.prepaid?.get(die.id);
+    game.probeShot = true;
+    effects.gunCards.set(die.id,probeRelicCount("gunCard"));
+    if (game.probeRatchetUntil >= game.round) {
+      if (prepaid !== "ratchet" && prepaid !== "both") refund += 2;
+      game.probeRatchetUntil = 0;
+    }
+    if (game.probeEmberReady) {
+      if (prepaid !== "ember" && prepaid !== "both") refund += card.cost;
+      game.probeEmberReady = false;
+    }
+  }
+  if (type && type === effects.thirdType) { refund += 2; effects.thirdType = null; }
+  if (card.cost >= 2 && effects.cheapHeavy) { refund += 2; effects.cheapHeavy = false; }
+  if (!card.cost && probeRelic("reserve-gauge") && probeRelicCount("zeroPlay") === 1)
+    game.units.a.focusBonus++;
+  const low = card.cost <= 1 ? probeRelicCount("lowPlay") : 0;
+  if (low === 3 && probeRelic("pulse-accumulator")) game.probePulseNext = true;
+  const recovery = low === 2 && probeRelic("dispatch-dial") ? 2 : 0;
+  game.attention = Math.min(attentionCap,game.attention+Math.min(refund,effects.prices.get(die.id) ?? card.cost)+recovery);
+}
+
 async function probeRoundStart() {
   probeStash();
   const party = probeParty;
@@ -106,6 +340,12 @@ async function probeRoundStart() {
   game.aimingMove = false;
   game.heavyHitsShown = 0;
   game.probeEffects = {ring:0,prism:false,core:false,sight:false,linked:null,types:new Set(),bossCharge:false,discount:game.probeOrbitNext ?? false};
+  Object.assign(game.probeEffects,{
+    counts:{}, rolled:new Set(), power:new Set(), gunCards:new Map(), gunTargets:new Set(),
+    areaHits:new Map(), areaTargets:new Set(), hitCards:new Set(), played:new Set(), sequence:[],
+    rotation:game.probeRotationNext, pulse:game.probePulseNext ? 2 : 0, areaDiscount:game.probeAreaNext,
+  });
+  game.probeRotationNext = game.probePulseNext = game.probeAreaNext = false;
   game.probeOrbitNext = false;
   game.geminiCardBonuses = new Map();
   game.equipmentFocus = game.equipmentCardsPlayed = game.equipmentSwitches = game.equipmentPursuitStreak = 0;
@@ -122,10 +362,15 @@ async function probeRoundStart() {
   const prepare = member => {
     const actor = member.unit;
     const initiative = member.side === "e" && nativeProbe.boost === "initiative" && game.round === 1 ? 1 : 0;
-    member.attention = Math.min(attentionCap,member.attention+actor.focusBonus+initiative+(member.side === "a" ? attentionRecovery : enemyAttentionRecovery+nativeProbe.stage-1));
+    const recovery = member.side === "a"
+      ? nativeProbe.attentionRecovery ?? attentionRecovery
+      : enemyAttentionRecovery+nativeProbe.stage-1;
+    member.attention = Math.min(attentionCap,member.attention+actor.focusBonus+initiative+recovery);
     actor.focusBonus = 0;
     actor.reserve = [];
     if (actor.staggerThrough && !staggered(actor)) { actor.staggerThrough = 0; actor.balance = actor.maxBalance; }
+    actor.balance = Math.min(actor.maxBalance,actor.balance+(actor.probeBalanceNext ?? 0));
+    actor.probeBalanceNext = 0;
   };
   allies.forEach((member,i) => {
     assign(member,probeDiceCounts[allies.length-1][i]);
@@ -152,6 +397,8 @@ async function probeRoundStart() {
     const enemyTarget = allies[i%allies.length];
     probePair(enemyTarget,member,false);
     prepare(member);
+    if (game.round <= 2 && probeRelic("dew-vial"))
+      member.unit.influences.chill += game.round === 1 ? 4 : 2;
     game.enemyAttention = member.attention;
     if (staggered(member.unit)) return;
     if (!member.deck.length) member.deck = shuffle(member.catalog);
@@ -343,6 +590,10 @@ async function advanceProbeParty() {
   probeStash();
   const party = probeParty, signal = game.controller.signal;
   const actions = probePlans();
+  const relicPlan = probeRelicPrices();
+  game.probeEffects.prices = relicPlan.prices;
+  game.probeEffects.power = relicPlan.power;
+  game.probeEffects.prepaid = relicPlan.prepaid;
   game.remainingDice = Object.fromEntries(actions.flatMap(({die,opponent}) =>
     [die,opponent].filter(Boolean).map(item => [item.id,combatDiceFor(item.card)])));
   game.influenceGranted = new Set();
@@ -351,7 +602,7 @@ async function advanceProbeParty() {
   for (const member of probeAlive(party.allies)) {
     probePair(member,probeAlive(party.enemies)[0],false);
     const committed = member.dice.filter(die => die.card && (die.target || die.area));
-    game.attention = attentionLeft();
+    game.attention -= committed.reduce((sum,die) => sum+(relicPlan.prices.get(die.id) ?? die.card.cost),0);
     const spent = new Set(committed.filter(die => !die.card.ultimate).map(die => die.card));
     game.discard.push(...spent);
     game.hand = game.hand.filter(card => !spent.has(card));
@@ -383,6 +634,8 @@ async function advanceProbeParty() {
     if (!rivals.includes(targetMember)) targetMember = rivals[0];
     const target = targetDie?.owner === targetMember ? targetDie : targetMember.dice[0];
     probePair(attacker.side === "a" ? attacker : targetMember,attacker.side === "e" ? attacker : targetMember);
+    const friendly = action.die.unit === "a" ? action.die : action.opponent;
+    if (friendly) probeRelicPlay(friendly);
     if (action.die.area) {
       const floor = battleFloor();
       if (attacker.side === "a" && action.die.area.point) {
@@ -392,6 +645,7 @@ async function advanceProbeParty() {
         ? { point:attacker.unit.position,aim:action.die.area.aim ?? areaTargetAim(floor,"a") }
         : action.die.area;
       if (!(await castArea({...action.die,area},floor,signal))) return;
+      if (action.die.unit === "a") probeRelicFinishArea(action.die);
     } else if (!(await playExchange(action,target,signal))) return;
     probeStash();
   }
@@ -414,6 +668,10 @@ async function advanceProbeParty() {
     const ally = probeAlive(party.allies)[0] ?? party.allies[0];
     const enemy = probeAlive(party.enemies)[0] ?? party.enemies[0];
     probePair(ally,enemy);
+    if (ally.unit.hp && game.probeIceKill) {
+      for (const member of probeAlive(party.allies))
+        member.unit.hp = Math.min(member.unit.maxHp,member.unit.hp+Math.floor(member.unit.maxHp*.12));
+    }
     if (!(await playDefeatCloseup(signal))) return;
     game.phase = "finished";
     record(battleOutcome()+"。");

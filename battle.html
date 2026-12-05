@@ -20,15 +20,15 @@
     @keyframes boot-progress-fill{to{width:88%}}
     @media(prefers-reduced-motion:reduce){#boot-screen,#boot-progress span{transition:none;animation:none!important}}
   </style>
-  <link rel="stylesheet" href="style.css?v=v2.77">
-  <link rel="stylesheet" href="buttons.css?v=v2.77">
-  <script src="combat.js?v=v2.77" defer></script>
-  <script src="ground.js?v=v2.77" defer></script>
-  <script src="probe-party.js?v=v2.77" defer></script>
-  <script src="adult-vault.js?v=v2.77" defer></script>
-  <script src="game.js?v=v2.77" defer></script>
-  <script src="recruit-page.js?v=v2.77" defer></script>
-  <script src="progression.js?v=v2.77" defer></script>
+  <link rel="stylesheet" href="style.css?v=v2.92">
+  <link rel="stylesheet" href="buttons.css?v=v2.92">
+  <script src="combat.js?v=v2.92" defer></script>
+  <script src="ground.js?v=v2.92" defer></script>
+  <script src="probe-party.js?v=v2.92" defer></script>
+  <script src="adult-vault.js?v=v2.92" defer></script>
+  <script src="game.js?v=v2.92" defer></script>
+  <script src="recruit-page.js?v=v2.92" defer></script>
+  <script src="progression.js?v=v2.92" defer></script>
 </head>
 <body>
   <div id="boot-screen" aria-label="正在加载游戏">
@@ -63,9 +63,55 @@
         </nav>
         <section class="front-options" id="play-mode-screen" aria-labelledby="play-mode-title" hidden>
           <h2 id="play-mode-title" data-en="Game Mode">游戏模式</h2>
-          <button id="mode-sparring" data-button-style="primary" type="button" data-en="Sparring">切磋</button>
-          <button id="mode-expedition" data-button-style="primary" type="button" data-en="Probe Construction">探针构建</button>
+          <div class="mode-grid">
+            <section class="mode-panel mode-panel--sparring" aria-labelledby="sparring-title">
+              <div class="mode-emblem" aria-hidden="true"><i></i></div>
+              <div class="mode-info">
+                <h3 id="sparring-title" data-en="Sparring">切磋</h3>
+                <p data-en="Choose an opponent and fight a single duel.">选择对手，进行一场对决。</p>
+              </div>
+              <button id="mode-sparring" data-button-style="primary" type="button" data-en="Enter Sparring">进入切磋</button>
+            </section>
+            <section class="mode-panel mode-panel--probe" aria-labelledby="probe-mode-title">
+              <div class="mode-emblem" aria-hidden="true"><i></i></div>
+              <div class="mode-info">
+                <h3 id="probe-mode-title" data-en="Probe Construction">探针构建</h3>
+                <p data-en="Build a team and explore a three-stage route.">组建队伍，探索三层路线。</p>
+              </div>
+              <button id="mode-expedition" data-button-style="primary" type="button" data-en="Enter Probe Construction">进入探针构建</button>
+            </section>
+          </div>
           <button id="mode-back" data-button-style="text" type="button" data-en="Back">返回</button>
+        </section>
+        <section id="probe-home" aria-labelledby="probe-home-title" hidden>
+          <header class="probe-home-header">
+            <button id="probe-home-back" type="button" data-button-style="text" data-en="Back">返回</button>
+            <h2 id="probe-home-title" data-en="Probe Construction">探针构建</h2>
+          </header>
+          <div class="probe-home-layout">
+            <div class="probe-home-details">
+              <section class="probe-home-group" aria-labelledby="probe-party-title">
+                <h3 id="probe-party-title">构建队伍</h3>
+                <div id="probe-home-party" class="probe-home-party"></div>
+              </section>
+              <section class="probe-home-group" aria-labelledby="probe-relics-title">
+                <h3 id="probe-relics-title">本局饰品</h3>
+                <div id="probe-home-relics" class="probe-home-relics"></div>
+              </section>
+            </div>
+            <div class="probe-home-center">
+              <div class="probe-home-mark" aria-hidden="true"><span></span></div>
+              <h3 id="probe-home-status"></h3>
+              <p id="probe-home-progress"></p>
+            </div>
+            <div class="probe-home-actions">
+              <button id="probe-home-new" type="button" data-button-style="primary" data-en="New Construction">开始新的构建</button>
+              <div class="probe-home-run-actions">
+                <button id="probe-home-end" type="button" data-en="End Construction">终止构建</button>
+                <button id="probe-home-continue" type="button" data-button-style="primary" data-en="Continue Construction">继续构建</button>
+              </div>
+            </div>
+          </div>
         </section>
         <section id="expedition-mode" aria-label="探针构建" hidden>
           <div id="expedition-toolbar" hidden>
@@ -210,7 +256,7 @@
           <p id="progression-status" role="status"></p>
           <div id="progression-content"></div>
         </section>
-        <p class="game-version" id="game-version">v2.77</p>
+        <p class="game-version" id="game-version">v2.92</p>
       </div>
     </section>
     <section class="arena" id="arena" aria-label="战场" hidden>

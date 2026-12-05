@@ -470,8 +470,9 @@ function diceDamageScale(actor, target, boostedGun, ignoreStagger = false, press
   return (attackPercent + (enemyDeepSea ? 0 : seaPressureBonus)) * targetPercent * (boostedGun ? 3 : 2);
 }
 
-function nativeProbeHitPoints(die, spec) {
-  let points = roll(spec.min, spec.max);
+function nativeProbeHitPoints(die, spec, contested = false) {
+  let points = roll(spec.min, spec.max) + (probeParty ? probeRelicPoints(die,spec,contested) : 0);
+  points = Math.max(0,points);
   if (!nativeProbe || die.unit !== "a" || spec.type !== "strike") return points;
   const effects = game.probeEffects;
   if (die.card?.weapon && !effects.sight && game.probeRelics.has("brass-sight")) {
@@ -533,6 +534,7 @@ function combatDiceFor(card) {
 }
 
 function attentionLeft() {
+  if (probeParty) return probeRelicAttention();
   const discount = game.probeEffects?.discount && game.allies.some(die => die.card?.cost && die.card.dice.some(spec => spec.type === "strike")) ? 1 : 0;
   return game.attention - game.allies.reduce((spent, die) => spent + (die.card?.cost ?? 0), 0) + discount;
 }
@@ -669,7 +671,7 @@ function reset(tutorial = game?.tutorial ?? false, opponent = battleOpponent(set
   if (fireEquipment("star-clasp")) playerUnit.influences.star = 1;
   if (fireEquipment("buffer-plate")) playerUnit.shield += 12;
   playActionSound("fighter-ready");
-  if (nativeProbe && (nativeProbe.party.length > 1 || nativeProbe.enemies.length > 1)) {
+  if (nativeProbe) {
     initializeProbeParty();
     probeRoundStart();
   } else startRound();
@@ -1170,7 +1172,7 @@ function assignCard(card) {
   const die = game.dice[game.selected];
   if (card.type === "area" && !game.moveTarget) return;
   if (game.allies.some(other => other !== die && other.card === card)) return;
-  if (die.card !== card && card.cost > attentionLeft() + (die.card?.cost ?? 0)) return;
+  if (die.card !== card && (probeParty ? !probeRelicCanAfford(die,card) : card.cost > attentionLeft() + (die.card?.cost ?? 0))) return;
   if (die.card === card) {
     if (game.draft) restoreDraft();
     else {
@@ -1873,6 +1875,14 @@ function addInfluence(die, key, amount) {
   }
   if (key === "shield") game.units[die.unit].shield += amount;
   else influences[key] += amount;
+  if (probeParty && die.unit === "e" && key === "chill" && influences.chill >= 15 && probeRelic("ice-specimen")) {
+    const unit = game.units.e;
+    unit.probeIceThreshold = true;
+    if (!game.probeIceUsed) {
+      unit.probeFrozen = true;
+      game.probeIceUsed = true;
+    }
+  }
   if (die.unit === "e") window.aigProgression?.track(game, key, amount);
   const mainInfluence = primaryInfluence(game.units.a.character);
   if (key === mainInfluence && (die.unit === "e" || ["star","knowledge"].includes(key)) && fireEquipment("echo-token")) healFromEquipment(0, 10);
@@ -2000,8 +2010,10 @@ function applyResult(result, target) {
       if (effects.types.size === 3) { orbitDamage = 12; game.probeOrbitNext = true; }
     }
   }
-  if (nativeProbe && winner.die.unit === "a" && result.contested && winner.spec.type === "guard"
-    && game.probeRelics.has("linked-charms") && effects.linked === null) effects.linked = 2;
+  if (nativeProbe && winner.die.unit === "a" && result.contested && winner.spec.type === "guard") {
+    if (probeRelic("linked-charms") && effects.linked === null) effects.linked = 2;
+    if (probeParty) probeRelicGuard(target);
+  }
   if (nativeProbe && winner.die.unit === "e" && baseDamage > 0) {
     if (actor.character === "lavender-dragon" && !winner.die.probeFrost) {
       winner.die.probeFrost = true;
@@ -2062,6 +2074,9 @@ function applyResult(result, target) {
   for (let i = 0; i < chillTriggers; i += 1) {
     const before = unit.influences.chill;
     const amount = chillTriggers === 3 ? before : triggerChill(unit);
+    const consumed = before-unit.influences.chill;
+    if (probeParty && target.unit === "e" && consumed && probeRelic("insulated-coffer") && probeRelicCount("chillRefund") === 1)
+      unit.influences.chill += Math.min(consumed,Math.max(3,Math.floor(consumed/2)));
     if (areaHit && unit.influences.chill < before && fireEquipment("rime-coil")) unit.influences.chill++;
     const loss = Math.min(absorbWithShield(unit, influenceDamage(unit, amount)), remainingHp);
     incomingChillHits.push(loss);
@@ -2098,6 +2113,10 @@ function applyResult(result, target) {
       && fireEquipment("first-aid-seal")) healFromEquipment(12);
   unit.balance -= pressure;
   const justBroke = unit.hp && pressure > 0 && unit.balance === 0;
+  if (probeParty && playerHit)
+    probeRelicHit(winner.die,target,Math.min(enemyHpBefore,hpDamage),justBroke);
+  if (probeParty && target.unit === "e" && !unit.hp && unit.probeIceThreshold) game.probeIceKill = true;
+  if (probeParty && winner.die.unit === "e" && !actor.hp && actor.probeIceThreshold) game.probeIceKill = true;
   if (justBroke) {
     unit.staggerThrough = game.round + 1;
     unit.reserve = [];
@@ -2500,8 +2519,8 @@ async function playExchange(action, target, signal) {
     }
 
     const entries = [
-      l ? { die: action.die, spec: l, points: nativeProbeHitPoints(action.die,l) + (r ? claudeClashPower(game.units[action.die.unit]) : 0) } : null,
-      r ? { die: foe, spec: r, points: nativeProbeHitPoints(foe,r) + (l ? claudeClashPower(game.units[foe.unit]) : 0) } : null,
+      l ? { die: action.die, spec: l, points: nativeProbeHitPoints(action.die,l,Boolean(r)) + (r ? claudeClashPower(game.units[action.die.unit]) : 0) } : null,
+      r ? { die: foe, spec: r, points: nativeProbeHitPoints(foe,r,Boolean(l)) + (l ? claudeClashPower(game.units[foe.unit]) : 0) } : null,
     ];
     const result = judgeDice(...entries);
     const ultimateHit = Boolean(result.damage && result.winner?.die.card?.ultimate === "deepsea");
@@ -2763,7 +2782,7 @@ function settleRoundInfluences(partyRound = false) {
     const offsetSave = player && main === "offset" && nextOffset < unit.influences.offset && fireEquipment("stack-clip") ? 1 : 0;
     unit.influences.offset = nextOffset + offsetSave;
     if (!unit.influences.respite) continue;
-    unit.focusBonus = unit.influences.respite;
+    unit.focusBonus = (partyRound ? unit.focusBonus : 0) + unit.influences.respite;
     unit.influences.respite = 0;
     record(`${unit.name} · 喘息 ×${unit.focusBonus} · 回合末结算，下回合额外恢复 ${unit.focusBonus} 点注意力`);
   }
@@ -3467,7 +3486,7 @@ function renderHand() {
   hand.forEach((card, index) => {
     const tile = ui.hand.children[index];
     const button = tile.querySelector(".card-select");
-    const unaffordable = card.cost > attentionLeft() + (active.card?.cost ?? 0);
+    const unaffordable = probeParty ? !probeRelicCanAfford(active,card) : card.cost > attentionLeft() + (active.card?.cost ?? 0);
     const needsRoute = card.type === "area" && !game.moveTarget;
     button.disabled = unaffordable || needsRoute;
     tile.lastElementChild.textContent = needsRoute ? "先设定移动" : unaffordable ? "注意力不足" : "";
@@ -4520,7 +4539,20 @@ document.getElementById("victory-menu").addEventListener("click", () => {
   startButton.focus();
 });
 
+const frontBackButtons = Object.fromEntries(Object.entries({
+  mode:"mode-back", "probe-home":"probe-home-back", characters:"characters-back",
+  gallery:"gallery-back", opponent:"opponent-back", difficulty:"difficulty-back",
+  settings:"settings-back", exit:"exit-back", progression:"progression-back",
+}).map(([panel,id]) => {
+  const button = document.getElementById(id);
+  button.hidden = true;
+  button.classList.add("front-back");
+  front.prepend(button);
+  return [panel,button];
+}));
+
 function showFront(panel = "menu") {
+  for (const [name,button] of Object.entries(frontBackButtons)) button.hidden = name !== panel;
   startRequest++;
   game?.controller.abort();
   stopActionSounds();
@@ -4537,6 +4569,7 @@ function showFront(panel = "menu") {
   charactersScreen.hidden = panel !== "characters";
   difficultyScreen.hidden = panel !== "difficulty";
   modeScreen.hidden = panel !== "mode";
+  document.getElementById("probe-home").hidden = panel !== "probe-home";
   expeditionMode.hidden = panel !== "expedition";
   opponentScreen.hidden = panel !== "opponent";
   settingsPanel.hidden = panel !== "settings";
@@ -4892,7 +4925,7 @@ function showExpeditionMap(data) {
   expeditionScreen = "run";
   expeditionToolbar.hidden = false;
   expeditionLatestState = data.checkpoint ?? null;
-  const launch = {...data,ageRating:settings.ageRating,saveSlot:window.aigProgression.activeSaveSlot()};
+  const launch = {...data,ownedCharacters:probeOwnedCharacters(),ageRating:settings.ageRating,saveSlot:window.aigProgression.activeSaveSlot()};
   window.aigOpenExpedition(expeditionFrame,"expedition-map-preview.html",new URLSearchParams({run:JSON.stringify(launch)}));
 }
 function settleExpeditionAfterglow(state) {
@@ -4933,7 +4966,69 @@ function terminateExpedition() {
   expeditionPause.close();
   expeditionFrame.contentWindow?.postMessage({type:"expedition-terminate"},"*");
 }
-document.getElementById("mode-expedition").addEventListener("click",() => {
+function probeOwnedCharacters() {
+  return Object.keys(characters).filter(id => window.aigProgression.hasCharacter(id));
+}
+function showProbeHome() {
+  const state = expeditionLatestState ?? probeCheckpoint();
+  const active = Boolean(state?.run && !state.finished);
+  document.getElementById("probe-home-status").textContent = active ? "正在构建" : "当前没有进行中的构建";
+  const floor = Math.min(3,Math.max(1,(state?.floor ?? 0)+1));
+  const passed = state?.run?.passed ?? 0;
+  document.getElementById("probe-home-progress").textContent = active
+    ? `第 ${floor} 层 / 共 3 层 · 已通过 ${passed} 个节点`
+    : "开始新的构建，探索三层路线";
+  document.getElementById("probe-home-continue").disabled = !active;
+  document.getElementById("probe-home-end").disabled = !active;
+  const party = document.getElementById("probe-home-party");
+  const relics = document.getElementById("probe-home-relics");
+  party.replaceChildren();
+  relics.replaceChildren();
+  const health = new Map(active ? state.run.hp ?? [] : []);
+  const members = active ? state.run.party ?? [] : [];
+  for (const id of members) {
+    const character = characters[id];
+    if (!character) continue;
+    const card = document.createElement("div");
+    const portrait = document.createElement("img");
+    const label = document.createElement("span");
+    card.className = "probe-home-character";
+    portrait.src = imageUrl(activeAdultPortrait(id) ?? character.displayPortrait ?? character.portrait);
+    portrait.alt = "";
+    label.textContent = battleText(character.name) + (health.has(id) ? ` · 体力 ${health.get(id)}` : "");
+    card.append(portrait,label);
+    party.append(card);
+  }
+  if (!party.childElementCount) party.textContent = "暂无队伍";
+  for (const [id,relic] of active ? state.run.relics ?? [] : []) {
+    const item = document.createElement("div");
+    const icon = document.createElement("img");
+    const label = document.createElement("span");
+    item.className = "probe-home-relic";
+    item.title = [relic?.name,relic?.tier,relic?.effect].filter(Boolean).join(" · ");
+    icon.src = imageUrl(`art/expedition/relic-preview/${id}.png`);
+    icon.alt = "";
+    label.textContent = relic?.name ?? id;
+    item.append(icon,label);
+    relics.append(item);
+  }
+  if (!relics.childElementCount) relics.textContent = "暂无饰品";
+  showFront("probe-home");
+}
+function startProbeSetup() {
+  showFront("expedition");
+  expeditionScreen = "setup";
+  expeditionToolbar.hidden = true;
+  window.aigOpenExpedition(expeditionFrame,"expedition-start.html",new URLSearchParams({
+    ageRating:settings.ageRating,ownedCharacters:probeOwnedCharacters().join(","),
+  }));
+}
+document.getElementById("mode-expedition").addEventListener("click",showProbeHome);
+document.getElementById("probe-home-back").addEventListener("click",() => {
+  showFront("mode");
+  document.getElementById("mode-expedition").focus();
+});
+document.getElementById("probe-home-continue").addEventListener("click",() => {
   showFront("expedition");
   if (expeditionScreen === "run") {
     pauseExpedition(false);
@@ -4941,12 +5036,35 @@ document.getElementById("mode-expedition").addEventListener("click",() => {
   } else {
     const checkpoint = probeCheckpoint();
     if (checkpoint) showExpeditionMap({checkpoint});
-    else {
-      expeditionScreen = "setup";
-      expeditionToolbar.hidden = true;
-      window.aigOpenExpedition(expeditionFrame,"expedition-start.html",new URLSearchParams({ageRating:settings.ageRating}));
-    }
+    else showProbeHome();
   }
+});
+function endProbeFromHome() {
+  const state = expeditionLatestState ?? probeCheckpoint();
+  try { settleExpeditionAfterglow(state); }
+  catch (error) { alert(error.message); return false; }
+  saveProbeCheckpoint(null);
+  expeditionLatestState = null;
+  expeditionScreen = null;
+  expeditionToolbar.hidden = true;
+  expeditionFrame.removeAttribute("srcdoc");
+  expeditionFrame.removeAttribute("src");
+  return true;
+}
+document.getElementById("probe-home-end").addEventListener("click",() => {
+  if (!confirm("中止当前构建并结算已获得的余晖？")) return;
+  if (endProbeFromHome()) {
+    showProbeHome();
+    window.aigProgression.showBattleReward();
+  }
+});
+document.getElementById("probe-home-new").addEventListener("click",() => {
+  const state = expeditionLatestState ?? probeCheckpoint();
+  if (state?.run && !state.finished) {
+    if (!confirm("开始新构建会中止当前构建并结算余晖。继续吗？")) return;
+    if (!endProbeFromHome()) return;
+  }
+  startProbeSetup();
 });
 document.getElementById("expedition-menu").addEventListener("click",() => {
   pauseExpedition(true);
@@ -4961,8 +5079,13 @@ document.getElementById("expedition-exit").addEventListener("click",terminateExp
 window.addEventListener("message",event => {
   if (event.source !== expeditionFrame.contentWindow || event.data?.type !== "expedition-step") return;
   const {step,action,character,relic,state} = event.data;
-  if (expeditionScreen === "setup" && step === "start") showExpeditionMap({character,relic});
-  else if (expeditionScreen === "setup" && step === "cancel-start") leaveExpedition(true);
+  if (expeditionScreen === "setup" && step === "start" && probeOwnedCharacters().includes(character)) showExpeditionMap({character,relic});
+  else if (expeditionScreen === "setup" && step === "cancel-start") {
+    expeditionScreen = null;
+    expeditionFrame.removeAttribute("srcdoc");
+    expeditionFrame.removeAttribute("src");
+    showProbeHome();
+  }
   else if (expeditionScreen === "run" && step === "checkpoint") {
     expeditionLatestState = state;
     saveProbeCheckpoint(state);

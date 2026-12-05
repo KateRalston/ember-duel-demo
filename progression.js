@@ -468,6 +468,8 @@
 
   function render() {
     screen.dataset.page = tab;
+    const backContainer = tab === "recruit" ? screen.querySelector("header") : front;
+    backContainer.append(frontBackButtons.progression);
     updateBalance();
     message(storageError);
     content.replaceChildren();

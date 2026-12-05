@@ -37,7 +37,7 @@ button[data-button-style="primary"]:not([hidden],[data-button-exempt]) {
   background: #e1e4df !important;
   color: #182225 !important;
   border: 0 !important;
-  border-inline-start: 4px solid #dfb976 !important;
+  border-inline-start: 4px solid var(--button-accent,#dfb976) !important;
   font-weight: 750;
 }
 button[data-button-style="primary"]:hover:not(:disabled) {
