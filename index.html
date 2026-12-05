@@ -15,11 +15,13 @@
     #boot-screen{position:fixed;inset:0;z-index:100000;display:flex;align-items:flex-end;padding:0 clamp(14px,4vw,54px) max(28px,env(safe-area-inset-bottom));background:#000;transition:opacity 420ms cubic-bezier(.22,.68,.18,1)}
     #boot-screen.is-leaving{pointer-events:none;opacity:0}
     #boot-progress{position:relative;width:100%;height:3px;overflow:hidden;background:#050505}
-    #boot-progress span{display:block;width:var(--boot-progress,0%);height:100%;background:#fff;transition:width 280ms cubic-bezier(.16,.78,.24,1)}
-    @media(prefers-reduced-motion:reduce){#boot-screen,#boot-progress span{transition:none}}
+    #boot-progress span{display:block;width:0;height:100%;background:#fff;animation:boot-progress-fill 1100ms cubic-bezier(.16,.78,.24,1) both}
+    #boot-screen.is-ready #boot-progress span{width:100%!important;animation:none}
+    @keyframes boot-progress-fill{to{width:88%}}
+    @media(prefers-reduced-motion:reduce){#boot-screen,#boot-progress span{transition:none;animation:none!important}}
   </style>
   <!-- online-update:start -->
-  <meta name="game-release" content="v2.71">
+  <meta name="game-release" content="v2.73">
   <script>
     if (location.protocol === "https:" || location.protocol === "http:") {
       const installed = document.querySelector('meta[name="game-release"]').content;
@@ -42,16 +44,16 @@
     }
   </script>
   <!-- online-update:end -->
-  <link rel="stylesheet" href="style.css?v=v2.71">
-  <link rel="stylesheet" href="buttons.css?v=v2.71">
-  <script>window.AIG_PUBLIC_BUILD=true;</script>
-  <script src="combat.js?v=v2.71" defer></script>
-  <script src="ground.js?v=v2.71" defer></script>
-  <script src="probe-party.js?v=v2.71" defer></script>
-  <script src="game.js?v=v2.71" defer></script>
-  <script src="recruit-page.js?v=v2.71" defer></script>
-  <script src="progression.js?v=v2.71" defer></script>
-  <script src="expedition-pages.js?v=v2.71" defer></script>
+  <link rel="stylesheet" href="style.css?v=v2.73">
+  <link rel="stylesheet" href="buttons.css?v=v2.73">
+  <script src="combat.js?v=v2.73" defer></script>
+  <script src="ground.js?v=v2.73" defer></script>
+  <script src="probe-party.js?v=v2.73" defer></script>
+  <script src="adult-vault.js?v=v2.73" defer></script>
+  <script src="game.js?v=v2.73" defer></script>
+  <script src="recruit-page.js?v=v2.73" defer></script>
+  <script src="progression.js?v=v2.73" defer></script>
+  <script src="expedition-pages.js?v=v2.73" defer></script>
 </head>
 <body>
   <div id="boot-screen" aria-label="正在加载游戏">
@@ -137,6 +139,7 @@
               </div>
               <div class="character-actions">
               <button id="character-menu-portrait" class="quiet" type="button" aria-pressed="false">设为展示立绘</button>
+              <button id="character-adult-portrait" class="quiet" type="button" aria-pressed="false" hidden>18+ 立绘</button>
               <button id="character-equipment" class="quiet" type="button" data-en="Equipment">装备</button>
               <button id="character-use" data-button-style="primary" class="quiet" type="button" aria-live="polite">使用角色</button>
               </div>
@@ -225,7 +228,7 @@
           <p id="progression-status" role="status"></p>
           <div id="progression-content"></div>
         </section>
-        <p class="game-version" id="game-version">v2.71</p>
+        <p class="game-version" id="game-version">v2.73</p>
       </div>
     </section>
     <section class="arena" id="arena" aria-label="战场" hidden>

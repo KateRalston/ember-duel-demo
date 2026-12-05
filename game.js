@@ -6,7 +6,6 @@ const speedSlots = ["①", "②", "③", "④"];
 const battleParams = new URLSearchParams(window.__expeditionQuery ?? location.search);
 const nativeProbeParam = battleParams.get("battle") ?? battleParams.get("probeBattle");
 const nativeProbe = nativeProbeParam && parent !== window ? normalizeBattleConfig(JSON.parse(nativeProbeParam)) : null;
-const publicBuild = window.AIG_PUBLIC_BUILD === true;
 let nativeProbeSuspended = false;
 const opposedArrows = "<span></span><span></span>";
 const attentionCap = 8;
@@ -3052,7 +3051,7 @@ const characterSprites = new Map();
 function characterSprite(character, player = false) {
   const adultFolder = "offline-assets/gemini";
   const progression = window.aigProgression;
-  const useAdultFrames = !publicBuild && player && character === "gemini" && settings.ageRating === "18"
+  const useAdultFrames = player && character === "gemini" && settings.ageRating === "18"
     && window.aigEmbeddedImages?.[`${adultFolder}/idle.png`]
     && progression?.hasAdultRating() && progression.loadoutAura(character);
   const folder = characters[character].spriteFolder ?? (useAdultFrames ? adultFolder : `sprites/${character}`);
@@ -3276,7 +3275,7 @@ const adultPortraits = {
 };
 
 function adultDisplayPortrait(character) {
-  return !publicBuild && settings.ageRating === "18" && Object.hasOwn(adultPortraits, character)
+  return settings.ageRating === "18" && Object.hasOwn(adultPortraits, character)
     ? adultPortraits[character] : null;
 }
 
@@ -4351,7 +4350,8 @@ function applySettings() {
   const title = english ? "AIG Battle Test Demo" : "AIG战斗测试DEMO";
   document.title = `${title} · ${document.getElementById("game-version").textContent}`;
   language.value = settings.language;
-  const adultUnlocked = !publicBuild && window.aigProgression?.hasAdultRating();
+  const adultUnlocked = window.aigProgression?.hasAdultRating()
+    && (!window.aigAdultVault || window.aigAdultVault.isUnlocked());
   if (adultUnlocked) ageRating.add(adultRatingOption);
   else adultRatingOption.remove();
   settings.ageRating = adultUnlocked && window.aigProgression.usesAdultRating() ? "18" : standardAgeRating;
@@ -4629,12 +4629,14 @@ function showCharacterPortrait(definition) {
   const showAlternate = previewAlternatePortrait && Boolean(alternatePortrait);
   const adultPortrait = activeAdultPortrait(previewCharacter);
   const source = adultPortrait ?? (showAlternate ? alternatePortrait : defaultPortrait);
-  characterAdultPortrait.hidden = settings.ageRating !== "18" || !Object.hasOwn(adultPortraits, previewCharacter);
-  characterAdultPortrait.disabled = !canUseAdultPortrait(previewCharacter);
-  characterAdultPortrait.setAttribute("aria-pressed", String(Boolean(adultPortrait)));
-  characterAdultPortrait.textContent = characterAdultPortrait.disabled
-    ? (english ? "18+ portrait · Full exclusive set required" : "18+ 立绘 · 需穿齐专属装备")
-    : (english ? "18+ portrait" : "18+ 立绘");
+  if (characterAdultPortrait) {
+    characterAdultPortrait.hidden = settings.ageRating !== "18" || !Object.hasOwn(adultPortraits, previewCharacter);
+    characterAdultPortrait.disabled = !canUseAdultPortrait(previewCharacter);
+    characterAdultPortrait.setAttribute("aria-pressed", String(Boolean(adultPortrait)));
+    characterAdultPortrait.textContent = characterAdultPortrait.disabled
+      ? (english ? "18+ portrait · Full exclusive set required" : "18+ 立绘 · 需穿齐专属装备")
+      : (english ? "18+ portrait" : "18+ 立绘");
+  }
   const saved = window.aigProgression?.menuPortrait() ?? {character:"claude",variant:"default"};
   const featured = saved.character === previewCharacter && saved.variant === previewPortraitVariant(previewCharacter,definition);
   characterMenuPortrait.hidden = settings.ageRating === "13";
@@ -4730,7 +4732,7 @@ characterPortraitToggle.addEventListener("click", () => {
   previewAlternatePortrait = !previewAlternatePortrait;
   showCharacterPortrait(characters[previewCharacter]);
 });
-characterAdultPortrait.addEventListener("click", () => {
+characterAdultPortrait?.addEventListener("click", () => {
   try {
     window.aigProgression.selectAdultPortrait(previewCharacter, !activeAdultPortrait(previewCharacter));
     showCharacterPortrait(characters[previewCharacter]);
@@ -4996,8 +4998,10 @@ const consoleOutput = document.getElementById("console-output");
 document.getElementById("console-open").addEventListener("click", () => gameConsole.showModal());
 const consoleCommands = new Map([
   ["HELP", english => english ? "HELP · STATUS · AGE13 · AGE16" : "HELP 查看口令 · STATUS 查看状态 · AGE13 隐藏角色图 · AGE16 显示角色图"],
-  ["18+", english => {
-    if (publicBuild) return english ? "Unknown code. Type HELP for available codes." : "未知口令。输入 HELP 查看可用口令。";
+  ["18+", async english => {
+    if (window.aigAdultVault && !await window.aigAdultVault.unlock()) {
+      return english ? "Adult resources could not be unlocked." : "18+ 加密资源解锁失败。";
+    }
     window.aigProgression.unlockAdultRating();
     applySettings();
     return english ? "18+ unlocked for this save. Select it in Settings." : "当前存档已解锁 18+，可在设置中选择。";
@@ -5029,14 +5033,19 @@ const consoleCommands = new Map([
     return (english ? "Age rating set to " : "年龄级别已切换至 ") + rating + "+";
   }]),
 ]);
-document.getElementById("console-form").addEventListener("submit", event => {
+document.getElementById("console-form").addEventListener("submit", async event => {
   event.preventDefault();
   const code = consoleInput.value.trim().toUpperCase();
   if (!code) return;
   const english = settings.language === "en";
   const execute = consoleCommands.get(code);
   try {
-    consoleOutput.textContent = execute ? execute(english) : english ? "Unknown code. Type HELP for available codes." : "未知口令。输入 HELP 查看可用口令。";
+    if (code === "18+" && execute) {
+      consoleOutput.textContent = english ? "Decrypting adult resources…" : "正在解密 18+ 资源…";
+    }
+    consoleOutput.textContent = execute
+      ? await execute(english)
+      : english ? "Unknown code. Type HELP for available codes." : "未知口令。输入 HELP 查看可用口令。";
   } catch (error) {
     consoleOutput.textContent = error.message;
   }
@@ -5161,6 +5170,7 @@ function startBootGate() {
   const screen = document.getElementById("boot-screen");
   const progress = document.getElementById("boot-progress");
   if (!screen || !progress) return;
+  const startedAt = performance.now();
   const fill = progress.querySelector("span");
   const resources = [...new Set([
     "main-menu-observatory.webp",
@@ -5218,9 +5228,13 @@ function startBootGate() {
   document.body.classList.add("boot-loading");
   front.inert = true;
   void Promise.all([fonts.then(update), ...resources.map(preload)]).then(() => {
+    const remaining = Math.max(0, 1100 - (performance.now() - startedAt));
+    return pause(remaining, new AbortController().signal);
+  }).then(() => {
     progress.setAttribute("aria-valuenow", "100");
     screen.style.setProperty("--boot-progress", "100%");
     if (fill) fill.style.width = "100%";
+    screen.classList.add("is-ready");
     return pause(180, new AbortController().signal);
   }).then(finish).catch(finish);
 }
