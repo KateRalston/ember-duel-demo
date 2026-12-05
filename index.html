@@ -3,6 +3,8 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
   <meta name="description" content="在看不到尽头的灰白办公室里布置速度骰，展开一对一的卡牌拼点。">
   <title>速度拼点 · 卡牌战斗 Demo</title>
   <link rel="stylesheet" href="style.css">
@@ -36,7 +38,7 @@
             <button id="gallery-open" type="button" data-en="Gallery">画廊</button>
             <button data-progress-open="saves" type="button" data-en="Saves">存档</button>
             <button id="settings-open" type="button" data-en="Settings">设置</button>
-            <button id="fullscreen-toggle" type="button" aria-pressed="false" hidden>全屏</button>
+            <button id="fullscreen-toggle" type="button" aria-pressed="false">全屏</button>
             <button id="exit-game" type="button" data-en="Exit">退出</button>
           </div>
         </nav>
@@ -162,7 +164,7 @@
           <p id="progression-status" role="status"></p>
           <div id="progression-content"></div>
         </section>
-        <p class="game-version" id="game-version">v2.37</p>
+        <p class="game-version" id="game-version">v2.38</p>
       </div>
     </section>
     <section class="arena" id="arena" aria-label="战场" hidden>
@@ -224,6 +226,13 @@
         <div class="hand" id="hand" aria-label="我方手牌"></div>
       </section>
     </section>
+    <dialog id="fullscreen-help" aria-labelledby="fullscreen-help-title">
+      <div class="dialog-head">
+        <h2 id="fullscreen-help-title" data-en="Fullscreen">全屏模式</h2>
+        <form method="dialog"><button class="quiet" type="submit" data-en="Close">关闭</button></form>
+      </div>
+      <p id="fullscreen-help-message"></p>
+    </dialog>
     <dialog id="menu-art-dialog" aria-labelledby="menu-art-title">
       <form class="front-options" method="dialog">
         <h2 id="menu-art-title" data-en="Adjust portrait">调整立绘</h2>

@@ -3984,21 +3984,45 @@ const front = document.getElementById("front-screen");
 front.style.setProperty("--menu-environment", `url("${imageUrl("main-menu-observatory.webp")}")`);
 const frontOptions = document.getElementById("front-options");
 const fullscreenToggle = document.getElementById("fullscreen-toggle");
+const fullscreenHelp = document.getElementById("fullscreen-help");
+const fullscreenElement = () => document.fullscreenElement ?? document.webkitFullscreenElement;
+const appDisplay = window.matchMedia("(display-mode: standalone), (display-mode: fullscreen)");
 function renderFullscreenToggle() {
-  const active = Boolean(document.fullscreenElement);
-  fullscreenToggle.hidden = !document.fullscreenEnabled || typeof document.documentElement.requestFullscreen !== "function";
+  const active = Boolean(fullscreenElement());
   fullscreenToggle.setAttribute("aria-pressed", String(active));
   fullscreenToggle.textContent = settings.language === "en"
     ? (active ? "Exit fullscreen" : "Fullscreen")
     : (active ? "退出全屏" : "全屏");
 }
-document.addEventListener("fullscreenchange", renderFullscreenToggle);
+function showFullscreenHelp(alreadyInstalled = false) {
+  const english = settings.language === "en";
+  const appleMobile = /iPhone|iPad|iPod/.test(navigator.userAgent)
+    || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+  const message = alreadyInstalled
+    ? (english ? "The game is already open as a standalone app." : "游戏已经以独立网页 App 的方式打开。")
+    : appleMobile
+      ? (english ? "Open the game in Safari. Tap Share → Add to Home Screen, turn on Open as Web App if shown, then launch it from the home screen." : "请用 Safari 打开在线试玩版，点「分享 → 添加到主屏幕」。如果看到「作为网页 App 打开」，请开启，再从主屏幕图标打开游戏。")
+      : (english ? "This browser window cannot enter fullscreen. Open the game in your regular browser and try again." : "当前窗口无法直接全屏。请用系统浏览器打开在线试玩版，再点「全屏」。");
+  document.getElementById("fullscreen-help-message").textContent = message;
+  if (!fullscreenHelp.open) fullscreenHelp.showModal();
+}
+for(const event of ["fullscreenchange","webkitfullscreenchange"])document.addEventListener(event,renderFullscreenToggle);
 fullscreenToggle.addEventListener("click", async () => {
   try {
-    if (document.fullscreenElement) await document.exitFullscreen();
-    else await document.documentElement.requestFullscreen();
+    if (fullscreenElement()) {
+      const exit = document.exitFullscreen ?? document.webkitExitFullscreen;
+      if (exit) await exit.call(document);
+    } else if (navigator.standalone || appDisplay.matches) {
+      showFullscreenHelp(true);
+    } else {
+      const root=document.documentElement;
+      const enter = document.fullscreenEnabled && root.requestFullscreen
+        || document.webkitFullscreenEnabled && root.webkitRequestFullscreen;
+      if (enter) await enter.call(root);
+      else showFullscreenHelp();
+    }
   } catch {
-    alert(settings.language === "en" ? "Fullscreen is unavailable in this browser window." : "当前浏览器窗口无法进入全屏。");
+    showFullscreenHelp();
   }
   renderFullscreenToggle();
 });
@@ -4050,7 +4074,7 @@ const adultRatingOption = new Option("18+", "18");
 const menuArtDialog = document.getElementById("menu-art-dialog");
 const menuArtInputs = ["scale","x","y"].map(key=>document.getElementById("menu-art-"+key));
 const menuArtOpen = document.getElementById("menu-art-open");
-const localizedLabels = [...document.querySelectorAll("#front-screen [data-en], #tutorial-influences [data-en], #gallery-viewer [data-en], #victory [data-en], #influence-help-dialog [data-en], #game-console [data-en], #menu-art-dialog [data-en]")]
+const localizedLabels = [...document.querySelectorAll("#front-screen [data-en], #tutorial-influences [data-en], #gallery-viewer [data-en], #victory [data-en], #influence-help-dialog [data-en], #game-console [data-en], #menu-art-dialog [data-en], #fullscreen-help [data-en]")]
   .map(element => [element, element.textContent]);
 const tutorialInfluenceEffects = document.getElementById("tutorial-influence-effects");
 const staticBattleText = [...document.querySelectorAll("#reset, #history-button, #return-title, #history-title, #history button")]
@@ -4750,7 +4774,7 @@ function playButtonSound(sound) {
 document.addEventListener("click", event => {
   const button = event.target.closest("button:enabled");
   if (!button) return;
-  if (!button.closest("#front-screen, #game-console, #gallery-viewer, #victory, #menu-art-dialog")
+  if (!button.closest("#front-screen, #game-console, #gallery-viewer, #victory, #menu-art-dialog, #fullscreen-help")
     && !(ui.arena.hidden && button.closest("#influence-help-dialog, #progression-reward"))) return;
   if (button.matches('[data-progress-open="recruit"]')) prepareRecruitButtonSound();
   playButtonSound(menuButtonSound);

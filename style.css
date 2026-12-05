@@ -2360,3 +2360,5 @@ body:has(#menu-art-dialog[open]) .front-screen::before {transition:none;}
   }
   #progression-screen[data-page="equipment"] .loadout-character {max-height:100%;}
 }
+#fullscreen-help {width:min(440px,calc(100% - 28px));}
+#fullscreen-help-message {line-height:1.65;margin-top:9px;overflow-wrap:anywhere;}
