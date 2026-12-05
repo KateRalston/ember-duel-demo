@@ -2362,3 +2362,18 @@ body:has(#menu-art-dialog[open]) .front-screen::before {transition:none;}
 }
 #fullscreen-help {width:min(440px,calc(100% - 28px));}
 #fullscreen-help-message {line-height:1.65;margin-top:9px;overflow-wrap:anywhere;}
+/* Extend the mobile menu artwork to the screen edge, keeping controls in the safe area. */
+@media (pointer:coarse) {
+  .front-screen:has(#front-options:not([hidden])) {min-height:100dvh;}
+  #front-options:not([hidden]) {
+    min-height:100dvh;
+    padding-top:max(12px,var(--menu-safe-top,env(safe-area-inset-top,0px)));
+    padding-bottom:max(12px,var(--menu-safe-bottom,env(safe-area-inset-bottom,0px)));
+    padding-left:max(var(--menu-gutter),var(--menu-safe-left,env(safe-area-inset-left,0px)));
+    padding-right:max(var(--menu-gutter),var(--menu-safe-right,env(safe-area-inset-right,0px)));
+  }
+  .front-screen:has(#front-options:not([hidden])) .game-version {
+    right:max(var(--menu-gutter),var(--menu-safe-right,env(safe-area-inset-right,0px)));
+    bottom:calc(14px + max(12px,var(--menu-safe-bottom,env(safe-area-inset-bottom,0px))));
+  }
+}
