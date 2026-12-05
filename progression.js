@@ -14,7 +14,8 @@
   const hardPity = 60;
   const recruitHistoryLimit = 200;
   const featuredCharacterRate = .7;
-  const characterRate = pull => pull >= hardPity ? 1 : .02;
+  const baseCharacterRate = .04;
+  const characterRate = pull => pull >= hardPity ? 1 : baseCharacterRate;
   const afterglow = "art/ui/afterglow.png";
   const screen = document.querySelector("#progression-screen");
   const content = document.querySelector("#progression-content");
@@ -569,6 +570,7 @@
     },
     pity:pool=>slot().pity[pool]??0,
     recruitPityLimit:hardPity,
+    recruitBaseCharacterRate:baseCharacterRate,
     nextCharacterRate:pool=>characterRate((slot().pity[pool]??0)+1),
     asset:imageUrl,
     recruitPortrait(name){
