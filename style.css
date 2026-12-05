@@ -2377,3 +2377,69 @@ body:has(#menu-art-dialog[open]) .front-screen::before {transition:none;}
     bottom:calc(14px + max(12px,var(--menu-safe-bottom,env(safe-area-inset-bottom,0px))));
   }
 }
+.front-screen #characters-screen .character-identity {
+  background:none;
+  border:0;
+  box-shadow:none;
+}
+@media (min-width:761px) and (pointer:fine) {
+  .front-screen:has(#characters-screen:not([hidden])) {padding:0;align-items:start;}
+  #characters-screen:not([hidden]) {
+    display:grid;
+    width:100%;
+    height:100dvh;
+    min-height:0;
+    grid-template-rows:auto minmax(0,1fr);
+    padding:10px clamp(12px,1.1vw,30px) 14px;
+  }
+  #characters-screen .characters-stage {
+    grid-template-columns:minmax(0,26fr) minmax(0,46fr) minmax(0,28fr);
+    grid-template-rows:minmax(0,1fr);
+    min-height:0;
+    align-items:stretch;
+    margin-top:10px;
+    gap:clamp(10px,1.05vw,26px);
+  }
+  #characters-screen #character-cards {
+    min-height:0;
+    height:100%;
+    width:100%;
+    max-height:none;
+    padding:clamp(10px,1.05vw,24px);
+  }
+  #characters-screen #character-cards .profile-cards {
+    display:grid;
+    grid-template-columns:repeat(auto-fill,minmax(min(100%,clamp(100px,6.3vw,168px)),1fr));
+    gap:clamp(6px,.5vw,12px);
+  }
+  #characters-screen #character-cards .profile-card {width:100%;}
+  #characters-screen .character-identity {
+    align-self:stretch;
+    display:grid;
+    grid-template-rows:minmax(0,1fr) auto;
+    min-height:0;
+    padding-top:0;
+  }
+  #characters-screen :is(.character-art,.character-portrait-frame) {height:100%;min-height:0;}
+  #characters-screen #character-portrait {height:100%;object-fit:contain;}
+  #characters-screen #character-name {margin-block:6px 0;}
+  #characters-screen .character-influences {
+    align-self:stretch;
+    width:100%;
+    min-height:0;
+    grid-template-rows:minmax(0,1fr) auto;
+    padding:clamp(10px,1.05vw,24px);
+  }
+  #characters-screen .character-reading {
+    min-height:0;
+    max-height:none;
+    padding:clamp(9px,1vw,20px);
+    text-align:start;
+  }
+  #characters-screen #character-passive {font-size:clamp(.90rem, .78vw, 1.15rem);line-height:1.58;}
+  #characters-screen .character-actions {grid-template-columns:repeat(2,minmax(0,1fr));}
+  #characters-screen .character-actions #character-use {grid-column:1/-1;}
+}
+@media (min-width:761px) and (pointer:fine) {
+  .front-screen:has(#characters-screen:not([hidden])) {overflow:clip;}
+}
