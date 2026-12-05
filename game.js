@@ -3983,6 +3983,25 @@ window.addEventListener("keydown", event => {
 const front = document.getElementById("front-screen");
 front.style.setProperty("--menu-environment", `url("${imageUrl("main-menu-observatory.webp")}")`);
 const frontOptions = document.getElementById("front-options");
+const fullscreenToggle = document.getElementById("fullscreen-toggle");
+function renderFullscreenToggle() {
+  const active = Boolean(document.fullscreenElement);
+  fullscreenToggle.hidden = !document.fullscreenEnabled || typeof document.documentElement.requestFullscreen !== "function";
+  fullscreenToggle.setAttribute("aria-pressed", String(active));
+  fullscreenToggle.textContent = settings.language === "en"
+    ? (active ? "Exit fullscreen" : "Fullscreen")
+    : (active ? "退出全屏" : "全屏");
+}
+document.addEventListener("fullscreenchange", renderFullscreenToggle);
+fullscreenToggle.addEventListener("click", async () => {
+  try {
+    if (document.fullscreenElement) await document.exitFullscreen();
+    else await document.documentElement.requestFullscreen();
+  } catch {
+    alert(settings.language === "en" ? "Fullscreen is unavailable in this browser window." : "当前浏览器窗口无法进入全屏。");
+  }
+  renderFullscreenToggle();
+});
 function resetMenuDepth() {
   front.style.removeProperty("--menu-x");
   front.style.removeProperty("--menu-y");
@@ -4068,6 +4087,7 @@ menuArtDialog.addEventListener("close",()=>{
 });
 
 function applySettings() {
+  renderFullscreenToggle();
   const english = settings.language === "en";
   document.documentElement.lang = english ? "en" : "zh-CN";
   const title = english ? "AIG Battle Test Demo" : "AIG战斗测试DEMO";
