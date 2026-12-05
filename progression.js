@@ -661,4 +661,5 @@
   ensureSaved();
   updateBalance();
   showBattleReward();
+  window.dispatchEvent(new Event("aig-progression-ready"));
 })();

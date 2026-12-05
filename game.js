@@ -5193,6 +5193,19 @@ new ResizeObserver(() => {
   ui.arena.style.setProperty("--round-hand-offset", `${height ? height + 6 : 0}px`);
 }).observe(ui["hand-panel"]);
 
+let adultVaultRestorePromise;
+function restoreSavedAdultVault() {
+  if (!window.aigAdultVault || window.aigAdultVault.isUnlocked()) {
+    applySettings();
+    return Promise.resolve(true);
+  }
+  if (!window.aigProgression?.hasAdultRating()) return Promise.resolve(false);
+  return adultVaultRestorePromise ??= window.aigAdultVault.unlock().then(unlocked => {
+    if (unlocked) applySettings();
+    return unlocked;
+  });
+}
+
 function startBootGate() {
   const screen = document.getElementById("boot-screen");
   const progress = document.getElementById("boot-progress");
@@ -5214,7 +5227,14 @@ function startBootGate() {
     "gemini-star-orbit-observatory.png",
     ...["blue-swordfighter","lavender-dragon","deepseek","claude","gemini"].map(id => `sprites/${id}/idle.png`),
   ].map(imageUrl))];
-  const total = resources.length + 1;
+  const adultAccess = new Promise(resolve => {
+    if (window.aigProgression) {
+      restoreSavedAdultVault().then(resolve);
+      return;
+    }
+    window.addEventListener("aig-progression-ready", () => restoreSavedAdultVault().then(resolve), { once:true });
+  });
+  const total = resources.length + 2;
   let completed = 0;
   const update = () => {
     completed += 1;
@@ -5254,7 +5274,7 @@ function startBootGate() {
   };
   document.body.classList.add("boot-loading");
   front.inert = true;
-  void Promise.all([fonts.then(update), ...resources.map(preload)]).then(() => {
+  void Promise.all([fonts.then(update), adultAccess.then(update), ...resources.map(preload)]).then(() => {
     const remaining = Math.max(0, 1100 - (performance.now() - startedAt));
     return pause(remaining, new AbortController().signal);
   }).then(() => {
