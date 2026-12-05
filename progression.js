@@ -11,10 +11,10 @@
   const equipmentSlot = item=>item.slot??item.category;
   const characterColors = {"lavender-dragon":"#cbb4ff","blue-swordfighter":"#e9ac72",deepseek:"#82b7eb",claude:"#d99768",gemini:"#ae92ef"};
   const price = 160;
-  const hardPity = 80;
+  const hardPity = 60;
   const recruitHistoryLimit = 200;
   const featuredCharacterRate = .7;
-  const characterRate = pull => pull >= hardPity ? 1 : (2 + Math.max(0,pull-60)*4)/100;
+  const characterRate = pull => pull >= hardPity ? 1 : .02;
   const afterglow = "art/ui/afterglow.png";
   const screen = document.querySelector("#progression-screen");
   const content = document.querySelector("#progression-content");
@@ -154,8 +154,9 @@
           draws.push({id:equipment.id,title:equipment.name,label:equipment.name,kind:"item",source:equipment.icon,amount:1});
           continue;
         }
-        profile.pity[pool]=0;
-        const roster=pool==="标准池" || Math.random()<featuredCharacterRate ? pools[pool] : gifted;
+        const qualifyingResult=pool==="标准池" || pity>=hardPity || Math.random()<featuredCharacterRate;
+        profile.pity[pool]=qualifyingResult ? 0 : pity;
+        const roster=qualifyingResult ? pools[pool] : gifted;
         const key=roster[Math.floor(Math.random()*roster.length)], name=names[key], art=portrait(key);
         if (!profile.owned.includes(key)) {
           profile.owned.push(key);
@@ -567,6 +568,7 @@
       }
     },
     pity:pool=>slot().pity[pool]??0,
+    recruitPityLimit:hardPity,
     nextCharacterRate:pool=>characterRate((slot().pity[pool]??0)+1),
     asset:imageUrl,
     recruitPortrait(name){
