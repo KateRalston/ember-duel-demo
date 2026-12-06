@@ -472,6 +472,7 @@ function diceDamageScale(actor, target, boostedGun, ignoreStagger = false, press
 
 function nativeProbeHitPoints(die, spec, contested = false) {
   let points = roll(spec.min, spec.max) + (probeParty ? probeRelicPoints(die,spec,contested) : 0);
+  if (die.unit === "e" && spec.type === "strike") points += nativeProbe?.boostEffects?.points ?? 0;
   points = Math.max(0,points);
   if (!nativeProbe || die.unit !== "a" || spec.type !== "strike") return points;
   const effects = game.probeEffects;
@@ -559,7 +560,17 @@ function renderNativeProbe() {
   if (nativeProbe.stage > 1 && nativeProbe.enemy === "deepseek") effects.push("每回合首次连发命中额外 +1 层海压");
   if (nativeProbe.stage === 3 && nativeProbe.enemy === "deepseek") effects.push("万顷沉渊额外返还 1 层海压");
   if (nativeProbe.stage === 3 && nativeProbe.enemy === "lavender-dragon") effects.push("霜陨三响结算后额外保留 10 层寒意");
-  const boost = {fortify:"加固 · 最大体力额外 +15%",assault:"强攻 · 生命伤害额外 +15%",initiative:"抢先 · 首回合额外 +1 注意力"}[nativeProbe.boost];
+  const boostEffects = nativeProbe.boostEffects;
+  const boost = {
+    fortify:boostEffects && `加固 · 最大体力额外 +${Math.round(boostEffects.health*100)}%`,
+    assault:boostEffects && `强攻 · 生命伤害额外 +${Math.round(boostEffects.damage*100)}%`,
+    initiative:boostEffects && `抢先 · 首回合额外 +${boostEffects.attention} 注意力`,
+    bulwark:boostEffects && `壁垒 · 开场获得 ${boostEffects.shield} 点护盾`,
+    precision:boostEffects && `校准 · 攻击骰点数 +${boostEffects.points}`,
+    corrosion:boostEffects && `侵蚀 · 状态伤害 +${Math.round(boostEffects.pressure*100)}%`,
+    tempo:boostEffects && `回速 · 第二回合起每回合额外 +${boostEffects.attention} 注意力`,
+    enrage:boostEffects && `狂化 · 第三回合起生命伤害 +${Math.round(boostEffects.damage*100)}%`,
+  }[nativeProbe.boost];
   if (boost) effects.push(boost);
   const list = document.createElement("ul");
   for (const effect of effects) {
@@ -1383,6 +1394,7 @@ function renderGround() {
     return {
       fighter, position, facing, x, y, meterOffset, bodyHeight: avatar.offsetHeight, halfBody,
       controls, controlsTop: y - fighter.offsetHeight, controlsHeight: controls.offsetHeight, diceCenter, halfDice,
+      attentionWidth: attention.offsetWidth,
     };
   });
   const requestedZoom = sceneCamera?.zoom ?? 1;
@@ -1433,41 +1445,68 @@ function renderGround() {
   const feetTop = Math.min(Math.max(ally.y, enemy.y) + 8, height - ally.controlsHeight - 8);
   ally.controls.style.transform = diceBelow ? `translateY(${feetTop - ally.controlsTop}px)` : "";
   enemy.controls.style.transform = "";
-  if (compactLandscape.matches && nativeProbe?.mode === "expedition") {
+  if (nativeProbe?.mode === "expedition") {
     const toolbarBottom = Math.max(ui["menu-toggle"].getBoundingClientRect().bottom, ui.advance.getBoundingClientRect().bottom)
       - ui.arena.getBoundingClientRect().top + 4;
     const placed = [];
     for (const actor of actors.map(actor => ({...actor, center:actor.diceCenter})).sort((a,b) => a.x - b.x)) {
       const controlWidth = actor.controls.offsetWidth;
       const halfWidth = controlWidth / 2;
-      const top = clamp(actor.controlsTop, toolbarBottom, height - actor.controlsHeight - 8);
-      let center = clamp(actor.center, halfWidth + 8, width - halfWidth - 8);
-      for (const other of placed) {
-        const verticalOverlap = top < other.top + other.height + 5 && top + actor.controlsHeight + 5 > other.top;
-        const horizontalOverlap = center - halfWidth < other.right + 5 && center + halfWidth + 5 > other.left;
-        if (!verticalOverlap || !horizontalOverlap) continue;
-        center = actor.x < other.x
-          ? Math.min(center, other.left - halfWidth - 6)
-          : Math.max(center, other.right + halfWidth + 6);
-        center = clamp(center, halfWidth + 8, width - halfWidth - 8);
+      const leftExtent = halfWidth + actor.attentionWidth + 8;
+      const minTop = Math.max(toolbarBottom, 8);
+      const maxTop = Math.max(minTop, height - actor.controlsHeight - 8);
+      const preferredTop = clamp(actor.controlsTop, minTop, maxTop);
+      const rowStep = actor.controlsHeight + 10;
+      const columnStep = controlWidth + actor.attentionWidth + 14;
+      const tops = [0,-1,1,-2,2,-3,3,-4,4]
+        .map(row => clamp(preferredTop + row * rowStep, minTop, maxTop));
+      const centers = [0,-1,1,-2,2]
+        .map(column => clamp(actor.center + column * columnStep, leftExtent + 8, width - halfWidth - 8));
+      let best = null, bestDistance = Infinity;
+      for (const top of tops) {
+        for (const center of centers) {
+          const bounds = {
+            left:center - leftExtent,
+            right:center + halfWidth,
+            top,
+            bottom:top + actor.controlsHeight,
+          };
+          const overlaps = placed.some(other =>
+            bounds.left < other.right + 5 && bounds.right + 5 > other.left &&
+            bounds.top < other.bottom + 5 && bounds.bottom + 5 > other.top);
+          if (overlaps) continue;
+          const distance = Math.abs(center - actor.center) + Math.abs(top - preferredTop) * .35;
+          if (distance < bestDistance) {
+            bestDistance = distance;
+            best = {center,top,...bounds};
+          }
+        }
       }
-      const actualCenter = clamp(center, halfWidth + 8, width - halfWidth - 8);
-      actor.controls.style.transform = `translate(${actualCenter - actor.diceCenter}px, ${top - actor.controlsTop}px)`;
-      const previewAbove = top - 8;
-      const previewBelow = height - top - actor.controlsHeight - 8;
+      if (!best) {
+        const center = clamp(actor.center,leftExtent + 8,width - halfWidth - 8);
+        const top = clamp(minTop + placed.length * rowStep,minTop,maxTop);
+        best = {
+          center,top,
+          left:center - leftExtent,
+          right:center + halfWidth,
+          bottom:top + actor.controlsHeight,
+        };
+      }
+      actor.controls.style.transform = `translate(${best.center - actor.diceCenter}px, ${best.top - actor.controlsTop}px)`;
+      const previewAbove = best.top - toolbarBottom - 8;
+      const previewBelow = height - best.top - actor.controlsHeight - 8;
       actor.controls.classList.toggle("preview-above", previewAbove > previewBelow);
       actor.controls.style.setProperty("--preview-height", `${Math.max(24, previewAbove, previewBelow)}px`);
       for (const die of actor.controls.querySelectorAll(".die")) {
         const slot = die.closest(".die-slot") ?? die;
-        const slotCenter = actualCenter - controlWidth / 2 + slot.offsetLeft + slot.offsetWidth / 2;
+        const slotCenter = best.center - controlWidth / 2 + slot.offsetLeft + slot.offsetWidth / 2;
         slot.style.setProperty("--preview-shift", `${clamp(slotCenter, 78, width - 78) - slotCenter}px`);
       }
       placed.push({
-        x:actor.x,
-        top,
-        left:actualCenter - halfWidth,
-        right:actualCenter + halfWidth,
-        height:actor.controlsHeight,
+        left:best.left,
+        right:best.right,
+        top:best.top,
+        bottom:best.top + actor.controlsHeight,
       });
     }
   } else if (compactLandscape.matches) {
@@ -2030,7 +2069,11 @@ function applyResult(result, target) {
     game.persistenceHits += 1;
   }
   const stacks = deepSeaDetonation(actor, unit, card, baseDamage, winner.spec);
-  const probeDamage = nativeProbe && winner.die.unit === "e" ? nativeProbe.stats.damage * (nativeProbe.boost === "assault" ? 1.15 : 1) : 1;
+  const probeDamage = nativeProbe && winner.die.unit === "e"
+    ? nativeProbe.stats.damage
+      * (nativeProbe.boost === "assault" ? 1 + (nativeProbe.boostEffects?.damage ?? 0) : 1)
+      * (nativeProbe.boost === "enrage" && game.round >= 3 ? 1 + (nativeProbe.boostEffects?.damage ?? 0) : 1)
+    : 1;
   const damageScale = diceDamageScale(actor, unit, boostedGun, stacks > 0)
     * (winner.spec?.hexinRecall ? 7 : 1) * applyGeminiHit(actor, winner.die, baseDamage) * probeDamage;
   const tomeHit = card?.ultimate === "tome" && baseDamage > 0;
@@ -2050,7 +2093,8 @@ function applyResult(result, target) {
   }
   game.equipmentTwinLensReady = false;
   const probePressure = nativeProbe && winner.die.unit === "e" ? nativeProbe.stats.pressure *
-    (winner.spec?.hexinRecall ? [1,1.15,1.25][nativeProbe.stage-1] : 1) : 1;
+    (winner.spec?.hexinRecall ? [1,1.15,1.25][nativeProbe.stage-1] : 1) *
+    (1 + (nativeProbe.boostEffects?.pressure ?? 0)) : 1;
   const dicePressure = broken ? 0 : Math.min(Math.floor(((tomeHit ? normalDamage : result.pressure ?? 0) + extraPoise + orbitDamage)*probePressure), unit.balance);
   const offset = damage && !broken && !stacks ? Math.min(influenceDamage(unit, unit.influences.offset), unit.balance - dicePressure) : 0;
   const deepSeaPressure = Math.min(influenceDamage(unit, stacks * 2), unit.balance - dicePressure);
@@ -3067,8 +3111,9 @@ function createSprite(character, folder) {
   sprite.className = "sprite-facing";
   sprite.setAttribute("aria-hidden", "true");
   const definition = characters[character];
+  const claudeAdultFrames = character === "claude" && folder === "offline-assets/claude";
   const frames = {
-    ...(character === "claude" ? { "claude-cross": "dual" } : {}),
+    ...(character === "claude" ? { "claude-cross": claudeAdultFrames ? "ultimate" : "dual" } : {}),
     idle: "idle", move: "move", clash: definition.clashSprite ?? "clash",
     attack: definition.attackSprite ?? (character === "lavender-dragon" ? "attack-vertical-down" : "attack-vertical"),
     hurt: definition.hurtSprite ?? (character === "blue-swordfighter" ? "hurt-with-sword" : "hurt"),
@@ -3106,10 +3151,14 @@ function createSprite(character, folder) {
 
 const characterSprites = new Map();
 const probeUsesAdultVisuals = () => nativeProbe?.mode === "expedition" && nativeProbe.ageRating === "18";
+const adultFrameFolders = {
+  gemini: "offline-assets/gemini",
+  claude: "offline-assets/claude",
+};
 function characterSprite(character, player = false) {
-  const adultFolder = "offline-assets/gemini";
+  const adultFolder = adultFrameFolders[character];
   const progression = window.aigProgression;
-  const useAdultFrames = player && character === "gemini"
+  const useAdultFrames = player && adultFolder
     && window.aigEmbeddedImages?.[`${adultFolder}/idle.png`]
     && (probeUsesAdultVisuals() || settings.ageRating === "18"
       && progression?.hasAdultRating() && progression.loadoutAura(character));
@@ -3351,7 +3400,7 @@ function activeAdultPortrait(character) {
 
 function openProfile(unitId) {
   const unit = game.units[unitId];
-  const probePortrait = probeUsesAdultVisuals() && unit.character === "gemini" ? adultPortraits.gemini : null;
+  const probePortrait = probeUsesAdultVisuals() ? adultPortraits[unit.character] ?? null : null;
   const portrait = probePortrait ?? activeAdultPortrait(unit.character)
     ?? characters[unit.character].portrait ?? `sprites/${unit.character}/idle.png`;
   const cards = unitId === "e" ? game.enemyCatalog : nativeProbe ? probeParty?.active.a.catalog ?? probePlayerDeck(unit.character) : characterDecks[unit.character];
@@ -4336,6 +4385,8 @@ const characterMenuPortrait = document.getElementById("character-menu-portrait")
 let previewCharacter = settings.character;
 let previewAlternatePortrait = false;
 const galleryOpen = document.getElementById("gallery-open");
+const darkroomOpen = document.getElementById("darkroom-open");
+const darkroomScreen = document.getElementById("darkroom-screen");
 const galleryCharacterButtons = [...galleryScreen.querySelectorAll("[data-gallery-character]")];
 const galleryViewer = document.getElementById("gallery-viewer");
 const galleryImage = document.getElementById("gallery-image");
@@ -4420,6 +4471,7 @@ function applySettings() {
   document.documentElement.dataset.ageRating = settings.ageRating;
   applyMenuArtLayout();
   menuArtOpen.hidden = settings.ageRating === "13";
+  darkroomOpen.hidden = !adultUnlocked;
   const savedPortrait = window.aigProgression?.menuPortrait();
   const menuKey = Object.hasOwn(characters, savedPortrait?.character) ? savedPortrait.character : "claude";
   const menuCharacter = characters[menuKey];
@@ -4543,6 +4595,7 @@ const frontBackButtons = Object.fromEntries(Object.entries({
   mode:"mode-back", "probe-home":"probe-home-back", characters:"characters-back",
   gallery:"gallery-back", opponent:"opponent-back", difficulty:"difficulty-back",
   settings:"settings-back", exit:"exit-back", progression:"progression-back",
+  darkroom:"darkroom-back",
 }).map(([panel,id]) => {
   const button = document.getElementById(id);
   button.hidden = true;
@@ -4566,6 +4619,7 @@ function showFront(panel = "menu") {
   frontOptions.hidden = panel !== "menu";
   resetMenuDepth();
   galleryScreen.hidden = panel !== "gallery";
+  darkroomScreen.hidden = panel !== "darkroom";
   charactersScreen.hidden = panel !== "characters";
   difficultyScreen.hidden = panel !== "difficulty";
   modeScreen.hidden = panel !== "mode";
@@ -4858,6 +4912,15 @@ document.getElementById("gallery-back").addEventListener("click", () => {
   showFront();
   galleryOpen.focus();
 });
+darkroomOpen.addEventListener("click", () => {
+  showFront("darkroom");
+  window.aigDarkroom?.open();
+  document.getElementById("darkroom-title").focus();
+});
+document.getElementById("darkroom-back").addEventListener("click", () => {
+  showFront();
+  darkroomOpen.focus();
+});
 galleryZoomOut.addEventListener("click", () => setGalleryZoom(galleryZoom - .5));
 galleryZoomIn.addEventListener("click", () => setGalleryZoom(galleryZoom + .5));
 document.getElementById("gallery-zoom-reset").addEventListener("click", () => setGalleryZoom(1));
@@ -5078,8 +5141,11 @@ document.getElementById("expedition-leave").addEventListener("click",() => leave
 document.getElementById("expedition-exit").addEventListener("click",terminateExpedition);
 window.addEventListener("message",event => {
   if (event.source !== expeditionFrame.contentWindow || event.data?.type !== "expedition-step") return;
-  const {step,action,character,relic,state} = event.data;
-  if (expeditionScreen === "setup" && step === "start" && probeOwnedCharacters().includes(character)) showExpeditionMap({character,relic});
+  const {step,action,characters,relic,state} = event.data;
+  const startingCharacters = Array.isArray(characters) ? characters.filter((id,index,list) =>
+    probeOwnedCharacters().includes(id) && list.indexOf(id) === index) : [];
+  if (expeditionScreen === "setup" && step === "start" && startingCharacters.length === 2)
+    showExpeditionMap({characters:startingCharacters,relic});
   else if (expeditionScreen === "setup" && step === "cancel-start") {
     expeditionScreen = null;
     expeditionFrame.removeAttribute("srcdoc");

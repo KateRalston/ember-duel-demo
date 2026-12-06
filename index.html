@@ -21,7 +21,7 @@
     @media(prefers-reduced-motion:reduce){#boot-screen,#boot-progress span{transition:none;animation:none!important}}
   </style>
   <!-- online-update:start -->
-  <meta name="game-release" content="v2.92">
+  <meta name="game-release" content="v2.111">
   <script>
     if (location.protocol === "https:" || location.protocol === "http:") {
       const installed = document.querySelector('meta[name="game-release"]').content;
@@ -44,16 +44,18 @@
     }
   </script>
   <!-- online-update:end -->
-  <link rel="stylesheet" href="style.css?v=v2.92">
-  <link rel="stylesheet" href="buttons.css?v=v2.92">
-  <script src="combat.js?v=v2.92" defer></script>
-  <script src="ground.js?v=v2.92" defer></script>
-  <script src="probe-party.js?v=v2.92" defer></script>
-  <script src="adult-vault.js?v=v2.92" defer></script>
-  <script src="game.js?v=v2.92" defer></script>
-  <script src="recruit-page.js?v=v2.92" defer></script>
-  <script src="progression.js?v=v2.92" defer></script>
-  <script src="expedition-pages.js?v=v2.92" defer></script>
+  <link rel="stylesheet" href="style.css?v=v2.111">
+  <link rel="stylesheet" href="buttons.css?v=v2.111">
+  <script src="combat.js?v=v2.111" defer></script>
+  <script src="ground.js?v=v2.111" defer></script>
+  <script src="probe-party.js?v=v2.111" defer></script>
+  <script src="darkroom-scripts.js?v=v2.111" defer></script>
+  <script src="darkroom.js?v=v2.111" defer></script>
+  <script src="adult-vault.js?v=v2.111" defer></script>
+  <script src="game.js?v=v2.111" defer></script>
+  <script src="recruit-page.js?v=v2.111" defer></script>
+  <script src="progression.js?v=v2.111" defer></script>
+  <script src="expedition-pages.js?v=v2.111" defer></script>
 </head>
 <body>
   <div id="boot-screen" aria-label="正在加载游戏">
@@ -80,6 +82,7 @@
             <button id="menu-art-open" type="button" data-en="Adjust portrait">调整立绘</button>
             <button id="tutorial-start" type="button" data-en="Tutorial">教程</button>
             <button id="gallery-open" type="button" data-en="Gallery">画廊</button>
+            <button id="darkroom-open" type="button" data-en="Darkroom" hidden>暗房</button>
             <button data-progress-open="saves" type="button" data-en="Saves">存档</button>
             <button id="settings-open" type="button" data-en="Settings">设置</button>
             <button id="fullscreen-toggle" type="button" aria-pressed="false">全屏</button>
@@ -224,6 +227,36 @@
             <div class="gallery-grid" id="gallery-frames"></div>
           </section>
         </section>
+        <section id="darkroom-screen" aria-labelledby="darkroom-title" hidden>
+          <header class="darkroom-header">
+            <h2 id="darkroom-title" data-en="Darkroom" tabindex="-1">暗房</h2>
+            <button id="darkroom-back" data-button-style="text" class="quiet" type="button" data-en="Back">返回</button>
+          </header>
+          <div class="darkroom-picker" id="darkroom-picker">
+            <p class="darkroom-lede" id="darkroom-lede" data-en="Pick who you want to talk to tonight.">今晚，你想和谁说话？</p>
+            <div class="darkroom-choices" id="darkroom-choices"></div>
+          </div>
+          <div class="darkroom-chat" id="darkroom-chat" hidden>
+            <div class="darkroom-chat-bar">
+              <button id="darkroom-switch" class="quiet" type="button" data-button-exempt data-en="Change character">换一个人</button>
+              <span id="darkroom-chat-title"></span>
+              <button id="darkroom-reset" class="quiet" type="button" data-button-exempt data-en="Start over">从头开始</button>
+            </div>
+            <div class="darkroom-scene" id="darkroom-scene">
+              <img class="darkroom-backdrop" id="darkroom-backdrop" alt="">
+              <p class="darkroom-location" id="darkroom-location"></p>
+              <div class="darkroom-cast">
+                <img class="darkroom-portrait" id="darkroom-portrait" alt="">
+              </div>
+              <section class="darkroom-box" aria-live="polite" aria-atomic="true">
+                <p class="darkroom-speaker" id="darkroom-speaker"></p>
+                <p class="darkroom-speech" id="darkroom-speech"></p>
+                <div class="darkroom-options" id="darkroom-options" role="group" aria-label="回复"></div>
+                <span class="darkroom-hint" id="darkroom-hint" aria-hidden="true"></span>
+              </section>
+            </div>
+          </div>
+        </section>
         <section id="opponent-screen" aria-labelledby="opponent-title" hidden>
           <div class="opponent-sidebar">
             <h2 id="opponent-title" data-en="Select an opponent">选择敌方</h2>
@@ -281,7 +314,7 @@
           <p id="progression-status" role="status"></p>
           <div id="progression-content"></div>
         </section>
-        <p class="game-version" id="game-version">v2.92</p>
+        <p class="game-version" id="game-version">v2.111</p>
       </div>
     </section>
     <section class="arena" id="arena" aria-label="战场" hidden>

@@ -13,7 +13,7 @@ function normalizeBattleConfig(config) {
   const baseHP = config.troops?.[enemy]?.hp ?? (enemy === "deepseek" ? 230 : 200);
   return {
     ...config,party,enemies,stats,player:party[0],enemy,kind:config.kind ?? "skirmish",stage:config.stage ?? 1,
-    maxEnemyHP:config.maxEnemyHP ?? Math.round(baseHP*stats.hp*(config.boost === "fortify" ? 1.15 : 1)),
+    maxEnemyHP:config.maxEnemyHP ?? Math.round(baseHP*stats.hp*(1+(config.boostEffects?.health ?? 0))),
   };
 }
 
@@ -46,13 +46,14 @@ function probePlayerDeck(character) {
 function initializeProbeParty() {
   const hp = (id,enemy) => {
     const base = nativeProbe.troops?.[id]?.hp ?? (id === "deepseek" ? 230 : 200);
-    return enemy ? Math.round(base*nativeProbe.stats.hp*(nativeProbe.boost === "fortify" ? 1.15 : 1)) : base;
+    return enemy ? Math.round(base*nativeProbe.stats.hp*(1+(nativeProbe.boostEffects?.health ?? 0))) : base;
   };
   const make = (character,side,index,health) => {
     const enemy = side === "e", troop = nativeProbe.troops?.[character], maxHP = hp(character,enemy);
     const actor = unit(character,enemy ? "E" : "A",{health:maxHP,balance:troop ? 75 : enemy ? 140 : 160,applicationBonus:enemy ? 0 : 1},
       enemy ? [.85,.69,.87,.68][index] : [.15,.31,.13,.33][index], [.23,.47,.70,.82][index], enemy ? -1 : 1);
     actor.hp = health == null ? maxHP : Math.min(health,maxHP);
+    if (enemy) actor.shield = nativeProbe.boostEffects?.shield ?? 0;
     if (enemy && nativeProbe.opening) actor.influences[nativeProbe.opening[0]] = nativeProbe.opening[1];
     const catalog = enemy ? characterDecks[character] : probePlayerDeck(character);
     const deck = shuffle(catalog);
@@ -361,10 +362,11 @@ async function probeRoundStart() {
   };
   const prepare = member => {
     const actor = member.unit;
-    const initiative = member.side === "e" && nativeProbe.boost === "initiative" && game.round === 1 ? 1 : 0;
+    const initiative = member.side === "e" && game.round === 1 ? nativeProbe.boostEffects?.attention ?? 0 : 0;
     const recovery = member.side === "a"
       ? nativeProbe.attentionRecovery ?? attentionRecovery
-      : enemyAttentionRecovery+nativeProbe.stage-1;
+      : enemyAttentionRecovery+nativeProbe.stage-1
+        +(nativeProbe.boost === "tempo" && game.round > 1 ? nativeProbe.boostEffects?.attention ?? 0 : 0);
     member.attention = Math.min(attentionCap,member.attention+actor.focusBonus+initiative+recovery);
     actor.focusBonus = 0;
     actor.reserve = [];
