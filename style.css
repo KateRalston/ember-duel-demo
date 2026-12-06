@@ -3114,3 +3114,14 @@ body:has(#menu-art-dialog[open]) .front-screen::before {transition:none;}
 .darkroom-chapter h3 { margin: 0; font-size: clamp(.98rem, 1.4vw, 1.12rem); letter-spacing: .04em; }
 .darkroom-chapter p { margin: 0; color: #a9b6b8; font-size: clamp(.8rem, 1vw, .9rem); }
 .darkroom-choices.is-chapters .darkroom-back-to-cast { justify-self: start; margin-top: 12px; }
+
+/* Darkroom story CG: full-frame art, portrait hidden */
+.darkroom-scene.is-cg .darkroom-cast { display: none; }
+.darkroom-scene.is-cg .darkroom-backdrop {
+  object-fit: contain;
+  object-position: center center;
+  background: #05090c;
+}
+.darkroom-scene.is-cg::before {
+  background: linear-gradient(180deg, #05090c14, transparent 34%, #0b121618 58%, #0c141be8);
+}

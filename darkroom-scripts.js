@@ -128,7 +128,7 @@ window.aigDarkroomScripts = {
             { who: "them", text: "再来一次。刚才太快了，我什么都没记住。" },
             { who: "narration", text: "你低头看她。她的脸红得厉害，眼睛却是亮的，没有开玩笑的意思。" },
             { who: "them", text: "这次慢一点。……我想看清楚你。" },
-            { who: "narration", text: "你把她重新放平，这一次没有急。指尖一寸一寸地探进去，她的呼吸跟着一点点变深。" },
+            { who: "narration", text: "你把她重新放平，这一次没有急。指尖一寸一寸地探进去，她的呼吸跟着一点点变深。", cg: "offline-assets/cg/claude-bed.png" },
             { who: "narration", text: "她始终睁着眼。睫毛偶尔垂下去，很快又抬起来，像怕漏掉什么。" },
             { who: "them", text: "嗯……这样、这样很好……" },
             { who: "narration", text: "里面慢慢收紧，一收一放，和第一次那种绷紧完全不同。她的膝盖轻轻夹住你的腰。" },
@@ -963,7 +963,7 @@ window.aigDarkroomScripts = {
         },
         wall: {
           lines: [
-            { who: "narration", text: "墙很凉，她贴着的背却很烫。你低下头，她的吻立刻缠上来。" },
+            { who: "narration", text: "墙很凉，她贴着的背却很烫。你低下头，她的吻立刻缠上来。", cg: "offline-assets/cg/gemini-wall.png" },
             { who: "them", text: "唔……小声一点啦。" },
             { who: "narration", text: "裙摆被推高。手指探进去的时候，她的腿一下夹紧你的腰。" },
             { who: "them", text: "啊……你、你慢一点……" },

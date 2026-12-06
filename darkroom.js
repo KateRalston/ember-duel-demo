@@ -31,6 +31,7 @@ window.aigDarkroom = (() => {
     index: 0,
     phase: "line",
     pending: null,
+    cg: null,
   };
   let els = null;
   let bound = false;
@@ -189,6 +190,20 @@ window.aigDarkroom = (() => {
     if (portrait) portrait.dataset.active = String(side === "them");
   }
 
+  function setCg(path) {
+    const { scene, backdrop } = resolve();
+    const member = castById(state.character);
+    if (path) {
+      state.cg = path;
+      backdrop.src = imageUrl(path);
+      scene.classList.add("is-cg");
+    } else {
+      state.cg = null;
+      backdrop.src = imageUrl(member?.backdrop ?? "");
+      scene.classList.remove("is-cg");
+    }
+  }
+
   function renderLine() {
     const current = node();
     if (!current) return;
@@ -209,6 +224,7 @@ window.aigDarkroom = (() => {
       setActive("them");
     }
     speech.textContent = line.text;
+    if (line.cg !== undefined) setCg(line.cg || null);
     state.phase = "line";
     clearOptions();
     hint.hidden = false;
@@ -307,10 +323,12 @@ window.aigDarkroom = (() => {
     state.chapter = index;
     state.node = null;
     state.pending = null;
+    state.cg = null;
     picker.hidden = true;
     chat.hidden = false;
     backdrop.src = imageUrl(member.backdrop);
     backdrop.alt = "";
+    document.getElementById("darkroom-scene")?.classList.remove("is-cg");
     location.textContent = `${member.location} · 第 ${index + 1} 章`;
     title.textContent = member.name;
     portrait.src = imageUrl(member.portrait);
